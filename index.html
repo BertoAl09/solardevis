@@ -1,0 +1,2077 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SolarDevis — Dimensionnement solaire et devis</title>
+<meta name="claude:search" content="Application de dimensionnement d'installation solaire photovoltaïque et de devis en français. On saisit les équipements électriques du client, l'application calcule panneaux, onduleur, batteries et coffrets DC (strings), puis génère un devis chiffré à partir d'un catalogue de prix modifiable. Interface bleue, marine et orange en police Poppins ; outil de type calculateur solaire / générateur de devis.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Palette « Blue Spirit » : #E0EAF5 · #2E77AE · #0d2137 · #FF8E2B — police Poppins */
+:root {
+  --ice: #E0EAF5;
+  --blue: #2E77AE;
+  --navy: #0d2137;
+  --orange: #FF8E2B;
+  --blue-d: #245f8c;
+  --orange-d: #ec7a14;
+  --navy-2: #17334f;
+  --ink: #0d2137;
+  --muted: #566f89;
+  --line: #d2dfed;
+  --bg: #f2f6fb;
+  --card: #ffffff;
+  --ok: #1a7f55;
+  --ok-bg: #e6f5ee;
+  --warn: #9a4d00;
+  --warn-bg: #fff2e3;
+  --err: #b9372b;
+  --err-bg: #fdeceb;
+  --info-bg: #E0EAF5;
+  --r: 14px;
+  --shadow: 0 1px 2px rgba(13, 33, 55, .05), 0 10px 28px rgba(13, 33, 55, .06);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  font-family: 'Poppins', system-ui, sans-serif;
+  font-size: 14px; line-height: 1.55; color: var(--ink); background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+}
+h1, h2, h3, h4, p { margin: 0; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid rgba(46, 119, 174, .45); outline-offset: 2px; }
+
+/* ---------- Structure ---------- */
+.app { display: grid; grid-template-columns: 252px minmax(0, 1fr); min-height: 100vh; }
+.side {
+  background: var(--navy); color: #c5d5e8; position: sticky; top: 0; height: 100vh;
+  display: flex; flex-direction: column; padding: 22px 14px 16px; gap: 6px;
+}
+.brand { display: flex; align-items: center; gap: 11px; padding: 4px 10px 22px; color: #fff; }
+.brand .logo { width: 38px; height: 38px; border-radius: 11px; background: var(--orange); display: grid; place-items: center; flex: none; }
+.brand b { font-size: 17px; font-weight: 700; letter-spacing: -.01em; display: block; line-height: 1.15; }
+.brand small { font-size: 11px; color: #8fa8c4; font-weight: 400; }
+.nav { display: flex; flex-direction: column; gap: 3px; }
+.nav a {
+  display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 11px; color: #c5d5e8;
+  text-decoration: none; font-weight: 500; position: relative; transition: background .15s;
+}
+.nav a svg { flex: none; opacity: .9; }
+.nav a:hover { background: rgba(255, 255, 255, .07); color: #fff; }
+.nav a.active { background: var(--navy-2); color: #fff; }
+.nav a.active::before { content: ''; position: absolute; left: -14px; top: 9px; bottom: 9px; width: 4px; border-radius: 0 4px 4px 0; background: var(--orange); }
+.nav .sh { display: none; }
+.nav .sep { height: 1px; background: rgba(255, 255, 255, .09); margin: 10px 8px; }
+.nav .step { margin-left: auto; font-size: 11px; background: rgba(255, 255, 255, .1); color: #dbe6f3; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-weight: 600; }
+.nav a.active .step { background: var(--orange); color: var(--navy); }
+.side .foot { margin-top: auto; padding: 12px 10px 0; font-size: 11.5px; color: #8fa8c4; border-top: 1px solid rgba(255, 255, 255, .09); }
+
+main { min-width: 0; padding: 0 clamp(16px, 3vw, 36px) 56px; }
+.topbar { display: flex; align-items: center; gap: 14px; padding: 22px 0 18px; flex-wrap: wrap; }
+.topbar .ttl { flex: 1; min-width: 200px; }
+.topbar h1 { font-size: 22px; font-weight: 700; letter-spacing: -.015em; line-height: 1.25; }
+.topbar p { color: var(--muted); font-size: 13px; }
+.savestate { display: inline-flex; align-items: center; gap: 7px; font-size: 12px; color: var(--muted); background: #fff; border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px; }
+.savestate i { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
+.savestate.saving i { background: var(--orange); animation: pulse 1s infinite; }
+.savestate.error i { background: var(--err); }
+@keyframes pulse { 50% { opacity: .35; } }
+
+.banner { display: flex; gap: 12px; align-items: flex-start; background: var(--ice); border: 1px solid #c4d6ea; border-radius: 12px; padding: 12px 16px; margin-bottom: 18px; font-size: 13px; }
+.banner.warn { background: var(--warn-bg); border-color: #f4cfa3; color: var(--warn); }
+.banner .grow { flex: 1; }
+.banner b { font-weight: 600; }
+
+/* ---------- Composants ---------- */
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 20px 22px; }
+.card + .card, .grid + .card, .card + .grid, .grid + .grid { margin-top: 18px; }
+.card h2 { font-size: 15.5px; font-weight: 600; margin-bottom: 14px; display: flex; align-items: center; gap: 10px; letter-spacing: -.005em; }
+.card h2 .n { width: 24px; height: 24px; border-radius: 8px; background: var(--ice); color: var(--blue); display: grid; place-items: center; font-size: 12px; font-weight: 700; }
+.card h2 .sub { margin-left: auto; font-weight: 400; font-size: 12px; color: var(--muted); }
+.hint { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+.grid { display: grid; gap: 18px; }
+.grid > .card { margin-top: 0 !important; }
+.split > .card:first-child { position: sticky; top: 16px; }
+.g2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.g3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.g4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.split { grid-template-columns: minmax(300px, 380px) minmax(0, 1fr); align-items: start; }
+
+.fld { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.fld.wide { grid-column: 1 / -1; }
+.fld > label, .lbl { font-size: 12px; font-weight: 500; color: var(--muted); }
+.fld .help { font-size: 11.5px; color: var(--muted); }
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+input[type=text], input[type=number], input[type=date], input[type=email], input[type=tel], select, textarea {
+  width: 100%; border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 9px 12px; min-height: 40px;
+  transition: border-color .15s, box-shadow .15s;
+}
+textarea { resize: vertical; min-height: 76px; }
+input:hover, select:hover, textarea:hover { border-color: #b3c8de; }
+input:focus, select:focus, textarea:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(46, 119, 174, .18); }
+input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--blue); }
+.chk { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--ink); cursor: pointer; }
+.with-unit { position: relative; }
+.with-unit input { padding-right: 52px; }
+.with-unit span { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 12px; color: var(--muted); pointer-events: none; }
+
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 18px;
+  border-radius: 10px; border: 1px solid transparent; font-weight: 600; font-size: 13.5px; background: #fff; color: var(--ink);
+  transition: background .15s, transform .05s, border-color .15s; white-space: nowrap;
+}
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--orange); color: var(--navy); }
+.btn.primary:hover { background: var(--orange-d); }
+.btn.blue { background: var(--blue); color: #fff; }
+.btn.blue:hover { background: var(--blue-d); }
+.btn.ghost { border-color: var(--line); background: #fff; }
+.btn.ghost:hover { border-color: var(--blue); color: var(--blue); }
+.btn.danger { color: var(--err); border-color: #efc4bf; background: #fff; }
+.btn.danger:hover { background: var(--err-bg); }
+.btn.sm { min-height: 32px; padding: 4px 12px; font-size: 12.5px; border-radius: 8px; }
+.btn[disabled] { opacity: .5; pointer-events: none; }
+.ibtn { width: 34px; height: 34px; border-radius: 9px; border: 1px solid transparent; background: transparent; display: inline-grid; place-items: center; color: var(--muted); }
+.ibtn:hover { background: var(--ice); color: var(--blue); }
+.ibtn.del:hover { background: var(--err-bg); color: var(--err); }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.actions.end { justify-content: flex-end; margin-top: 22px; }
+
+/* Choix du système */
+.opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.opt { text-align: left; border: 1.5px solid var(--line); background: #fff; border-radius: 12px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; transition: border-color .15s, background .15s; }
+.opt b { font-size: 13.5px; font-weight: 600; }
+.opt small { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+.opt:hover { border-color: #9bbbd8; }
+.opt.on { border-color: var(--blue); background: var(--ice); box-shadow: inset 0 0 0 1px var(--blue); }
+.opt.on b { color: var(--blue-d); }
+
+/* Tableaux */
+.tw { overflow-x: auto; margin: 0 -22px; padding: 0 22px; }
+table.tbl { width: 100%; border-collapse: collapse; min-width: 640px; }
+.tbl th { text-align: left; font-size: 11.5px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; padding: 9px 8px; background: var(--ice); white-space: nowrap; }
+.tbl th:first-child { border-radius: 8px 0 0 8px; padding-left: 12px; }
+.tbl th:last-child { border-radius: 0 8px 8px 0; }
+.tbl td { padding: 7px 6px; border-bottom: 1px solid #e8eff7; vertical-align: middle; }
+.tbl tr:last-child td { border-bottom: 0; }
+.tbl td.num, .tbl th.num { text-align: right; }
+.tbl td.muted { color: var(--muted); font-size: 13px; }
+.tbl td.strong { font-weight: 600; }
+.tbl input, .tbl select { min-height: 36px; padding: 6px 9px; border-radius: 8px; }
+.tbl input[type=number] { text-align: right; }
+.tbl .with-unit input { padding-right: 56px; }
+.tbl .cell-wh { text-align: right; font-weight: 600; white-space: nowrap; padding-right: 10px; color: var(--navy); }
+.tbl tfoot td { font-weight: 600; border-top: 2px solid var(--line); border-bottom: 0; padding-top: 12px; }
+.empty { text-align: center; padding: 34px 16px; color: var(--muted); }
+.empty b { display: block; color: var(--ink); font-size: 15px; margin-bottom: 4px; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.chip { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 999px; padding: 5px 13px; font-size: 12.5px; font-weight: 500; transition: all .15s; display: inline-flex; gap: 6px; align-items: center; }
+.chip:hover { border-color: var(--blue); color: var(--blue); background: var(--ice); }
+.chip.on { background: var(--navy); color: #fff; border-color: var(--navy); }
+.chip .ct { font-size: 11px; background: var(--ice); color: var(--blue-d); border-radius: 999px; padding: 0 7px; font-weight: 600; }
+.chip.on .ct { background: rgba(255, 255, 255, .18); color: #fff; }
+.tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 9px; border-radius: 999px; background: var(--ice); color: var(--blue-d); }
+.tag.o { background: #ffe9d1; color: #8a4300; }
+.tag.g { background: var(--ok-bg); color: var(--ok); }
+
+/* KPI */
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px; margin-bottom: 18px; }
+.kpi { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding: 15px 18px; box-shadow: var(--shadow); border-top: 4px solid var(--blue); }
+.kpi.o { border-top-color: var(--orange); }
+.kpi.n { border-top-color: var(--navy); }
+.kpi .l { font-size: 12px; color: var(--muted); font-weight: 500; }
+.kpi .v { font-size: 25px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; margin-top: 2px; }
+.kpi .v small { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 3px; letter-spacing: 0; }
+.kpi .s { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+/* Alertes */
+.alerts { display: flex; flex-direction: column; gap: 8px; }
+.al { display: flex; gap: 10px; align-items: flex-start; border-radius: 10px; padding: 9px 13px; font-size: 13px; line-height: 1.45; }
+.al svg { flex: none; margin-top: 2px; }
+.al.ok { background: var(--ok-bg); color: #0f5d3c; }
+.al.warn { background: var(--warn-bg); color: var(--warn); }
+.al.err { background: var(--err-bg); color: var(--err); }
+.al.info { background: var(--info-bg); color: var(--navy); }
+
+/* Blocs d'équipement dans le dimensionnement */
+.pick { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: #fff; }
+.pick + .pick { margin-top: 12px; }
+.pick .hd { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+.pick .hd b { font-weight: 600; }
+.pick .hd .tag { margin-left: auto; }
+.pick .big { font-size: 15px; font-weight: 600; margin-top: 10px; }
+.pick .big small { color: var(--muted); font-weight: 400; font-size: 12.5px; }
+.pick .detail { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.bars { display: flex; flex-direction: column; gap: 12px; }
+.bar .top { display: flex; justify-content: space-between; font-size: 12.5px; margin-bottom: 4px; }
+.bar .track { height: 10px; border-radius: 6px; background: var(--ice); overflow: hidden; }
+.bar .fill { height: 100%; border-radius: 6px; background: var(--blue); }
+.bar .fill.o { background: var(--orange); }
+
+.stepper { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+.stepper a { display: inline-flex; align-items: center; gap: 9px; padding: 6px 14px 6px 7px; border-radius: 999px; background: #fff; border: 1px solid var(--line); color: var(--muted); text-decoration: none; font-weight: 500; font-size: 13px; }
+.stepper a b { width: 24px; height: 24px; border-radius: 50%; background: var(--ice); color: var(--blue); display: grid; place-items: center; font-size: 12px; }
+.stepper a.active { border-color: var(--blue); color: var(--navy); background: var(--ice); }
+.stepper a.active b { background: var(--blue); color: #fff; }
+.stepper a.done b { background: var(--ok); color: #fff; }
+
+/* Projets */
+.plist { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.pc { background: #fff; border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); padding: 18px 20px; display: flex; flex-direction: column; gap: 12px; }
+.pc.cur { border-color: var(--blue); box-shadow: 0 0 0 1px var(--blue), var(--shadow); }
+.pc h3 { font-size: 16px; font-weight: 600; line-height: 1.3; }
+.pc .meta { font-size: 12.5px; color: var(--muted); }
+.pc .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pc .stats div { background: var(--bg); border-radius: 10px; padding: 8px 12px; }
+.pc .stats small { display: block; color: var(--muted); font-size: 11.5px; }
+.pc .stats b { font-size: 14.5px; font-weight: 600; }
+.pc .total { font-size: 18px; font-weight: 700; color: var(--navy); }
+
+/* Modale */
+.ov { position: fixed; inset: 0; background: rgba(13, 33, 55, .55); display: grid; place-items: center; padding: 18px; z-index: 50; animation: fade .15s; }
+@keyframes fade { from { opacity: 0; } }
+.modal { background: #fff; border-radius: 16px; width: min(640px, 100%); max-height: calc(100vh - 36px); display: flex; flex-direction: column; box-shadow: 0 24px 70px rgba(13, 33, 55, .4); }
+.modal header { padding: 18px 22px 12px; display: flex; align-items: center; gap: 10px; }
+.modal header h3 { font-size: 17px; font-weight: 600; flex: 1; }
+.modal .body { padding: 6px 22px 8px; overflow: auto; }
+.modal footer { padding: 14px 22px 18px; display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
+.err-msg { color: var(--err); font-size: 12.5px; margin-top: 8px; min-height: 18px; }
+
+.toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); background: var(--navy); color: #fff; padding: 10px 20px; border-radius: 999px; font-size: 13px; z-index: 80; box-shadow: 0 10px 30px rgba(13, 33, 55, .35); animation: rise .2s; max-width: 92vw; }
+.toast.err { background: var(--err); }
+@keyframes rise { from { opacity: 0; transform: translate(-50%, 8px); } }
+
+.totbox { margin-left: auto; width: min(360px, 100%); }
+.totbox div { display: flex; justify-content: space-between; gap: 18px; padding: 6px 0; }
+.totbox .grand { border-top: 2px solid var(--navy); margin-top: 6px; padding-top: 10px; font-size: 17px; font-weight: 700; }
+.logo-prev { height: 56px; max-width: 180px; object-fit: contain; border: 1px dashed var(--line); border-radius: 8px; padding: 4px; background: #fff; }
+.sheet-wrap { overflow-x: auto; padding: 4px 2px 10px; }
+.sub-h { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; margin: 18px 0 8px; }
+
+/* ---------- Mobile ---------- */
+@media (max-width: 1100px) {
+  .split { grid-template-columns: 1fr; }
+  .split > .card:first-child { position: static; }
+  .g3 { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 900px) {
+  .app { display: block; }
+  .side {
+    position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; top: auto; height: auto; flex-direction: row; padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    border-top: 1px solid rgba(255, 255, 255, .12);
+  }
+  .brand, .side .foot, .nav .sep { display: none; }
+  .nav { flex-direction: row; width: 100%; justify-content: space-between; gap: 2px; }
+  .nav a { flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 10.5px; flex: 1; min-width: 0; text-align: center; }
+  .nav a .step, .nav a .lb { display: none; }
+  .nav a .sh { display: inline; }
+  .nav a.active::before { left: 18%; right: 18%; top: -6px; bottom: auto; width: auto; height: 3px; border-radius: 0 0 4px 4px; }
+  main { padding-bottom: 96px; }
+}
+@media (max-width: 680px) {
+  .g2, .g3, .fields, .opts { grid-template-columns: 1fr; }
+  .kpis { grid-template-columns: 1fr 1fr; gap: 10px; }
+  #qinfo, .fields[style] { grid-template-columns: 1fr 1fr !important; }
+  .kpi .v { font-size: 20px; }
+  .card { padding: 16px; }
+  .tw { margin: 0 -16px; padding: 0 16px; }
+  .topbar h1 { font-size: 19px; }
+  /* Tableaux d'équipements : une carte par ligne */
+  table.tbl.stack { min-width: 0; }
+  .tbl.stack thead { display: none; }
+  .tbl.stack tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 12px 0; border-bottom: 1px solid #e8eff7; position: relative; }
+  .tbl.stack td { display: block; border: 0; padding: 0; }
+  .tbl.stack td::before { content: attr(data-l); display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .tbl.stack td.full { grid-column: 1 / -1; }
+  .tbl.stack td.cell-wh { text-align: left; padding: 0; }
+  .tbl.stack td.x { position: absolute; top: 10px; right: 0; }
+  .tbl.stack td.x::before { display: none; }
+  .tbl.stack td.x + * { }
+  .tbl.stack td.full.nm { padding-right: 40px; }
+}
+
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="logo">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#0d2137" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="4.2" fill="#0d2137" stroke="none"/><path d="M12 2.5v2.4M12 19.1v2.4M2.5 12h2.4M19.1 12h2.4M5.3 5.3l1.7 1.7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7"/></svg>
+      </div>
+      <div><b>SolarDevis</b><small>Dimensionnement &amp; devis</small></div>
+    </div>
+    <nav class="nav" id="nav"></nav>
+    <div class="foot" id="sidefoot"></div>
+  </aside>
+  <main id="main"><div class="empty" style="padding-top:120px"><b>Chargement…</b>Ouverture de vos données</div></main>
+</div>
+<script type="module">
+// ===== data.js =====
+// Données de référence : catégories du catalogue, exemples, équipements courants, valeurs par défaut.
+
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+const today = () => new Date().toISOString().slice(0, 10);
+
+// ---------- Catalogue ----------
+// Chaque catégorie décrit ses champs (formulaire) et ses colonnes (tableau).
+const f = (k, l, t = 'number', extra = {}) => ({ k, l, t, ...extra });
+
+const AUTO_RULES = [
+  ['none', 'Ne pas ajouter automatiquement'],
+  ['perPanel', 'Par panneau'],
+  ['perString', 'Par string (rangée de panneaux)'],
+  ['perInverter', 'Par onduleur'],
+  ['perBattery', 'Par batterie'],
+  ['fixed', 'Une fois par installation'],
+];
+
+const OTHER_SUBCATS = ['Câble', 'Connectique', 'Structure', 'Protection', 'Régulateur', 'Accessoire', 'Service'];
+
+const CATS = {
+  panel: {
+    label: 'Panneaux', singular: 'Panneau solaire', plural: 'panneaux',
+    fields: [
+      f('name', 'Désignation / modèle', 'text', { req: 1, ph: 'Ex. Monocristallin 450 Wc', wide: 1 }),
+      f('power', 'Puissance (Wc)', 'number', { req: 1, min: 1 }),
+      f('price', 'Prix unitaire', 'number', { req: 1, min: 0, money: 1 }),
+      f('voc', 'Tension à vide Voc (V)', 'number', { step: 0.1, help: 'Sert au calcul des strings' }),
+      f('vmp', 'Tension Vmp (V)', 'number', { step: 0.1 }),
+      f('isc', 'Courant Isc (A)', 'number', { step: 0.1 }),
+    ],
+    cols: [
+      { h: 'Puissance', v: (i) => `${fmt(i.power)} Wc`, cls: 'num' },
+      { h: 'Voc / Vmp / Isc', v: (i) => (i.voc ? `${i.voc} V / ${i.vmp || '–'} V / ${i.isc || '–'} A` : '—'), cls: 'muted' },
+      { h: 'Prix / Wc', v: (i, c) => (i.power ? `${fmt(i.price / i.power, 0, 1)} ${c}` : '—'), cls: 'num muted' },
+    ],
+    sort: (a, b) => num(a.power) - num(b.power),
+  },
+  inverter: {
+    label: 'Onduleurs', singular: 'Onduleur', plural: 'onduleurs',
+    fields: [
+      f('name', 'Désignation / modèle', 'text', { req: 1, ph: 'Ex. Onduleur hybride 3 kVA 24 V', wide: 1 }),
+      f('type', 'Type', 'select', { opts: ['Hybride', 'Off-grid', 'On-grid'], req: 1 }),
+      f('power', 'Puissance nominale (W)', 'number', { req: 1, min: 1 }),
+      f('price', 'Prix unitaire', 'number', { req: 1, min: 0, money: 1 }),
+      f('batV', 'Tension batterie (V)', 'number', { help: '12, 24 ou 48 — 0 si sans batterie' }),
+      f('mpptMin', 'MPPT : tension min (V)', 'number'),
+      f('mpptMax', 'MPPT : tension max (V)', 'number'),
+      f('vocMax', 'Tension PV max à vide (V)', 'number'),
+      f('pvMax', 'Puissance PV max (W)', 'number'),
+      f('imax', 'Courant PV max (A)', 'number', { step: 0.1 }),
+    ],
+    cols: [
+      { h: 'Type', v: (i) => i.type },
+      { h: 'Puissance', v: (i) => `${fmt(i.power)} W`, cls: 'num' },
+      { h: 'Batterie', v: (i) => (num(i.batV) ? `${i.batV} V` : '—'), cls: 'num' },
+      { h: 'Entrée PV', v: (i) => (i.vocMax ? `${i.mpptMin || 0}–${i.mpptMax || '?'} V · ≤ ${fmt(i.pvMax)} W` : '—'), cls: 'muted' },
+    ],
+    sort: (a, b) => num(a.power) - num(b.power),
+  },
+  battery: {
+    label: 'Batteries', singular: 'Batterie', plural: 'batteries',
+    fields: [
+      f('name', 'Désignation / modèle', 'text', { req: 1, ph: 'Ex. Lithium LiFePO4 51,2 V 100 Ah', wide: 1 }),
+      f('tech', 'Technologie', 'select', { opts: ['Lithium (LiFePO4)', 'Gel', 'AGM', 'Plomb ouvert'], req: 1 }),
+      f('volt', 'Tension (V)', 'number', { req: 1, min: 1, step: 0.1 }),
+      f('ah', 'Capacité (Ah)', 'number', { req: 1, min: 1 }),
+      f('dod', 'Décharge utilisable (%)', 'number', { min: 10, max: 100, help: 'Lithium ≈ 90, Gel/AGM ≈ 50' }),
+      f('price', 'Prix unitaire', 'number', { req: 1, min: 0, money: 1 }),
+    ],
+    cols: [
+      { h: 'Technologie', v: (i) => i.tech },
+      { h: 'Tension', v: (i) => `${i.volt} V`, cls: 'num' },
+      { h: 'Capacité', v: (i) => `${fmt(i.ah)} Ah`, cls: 'num' },
+      { h: 'Énergie', v: (i) => `${fmt((num(i.volt) * num(i.ah)) / 1000, 2, 1)} kWh`, cls: 'num' },
+      { h: 'Décharge', v: (i) => `${i.dod || '—'} %`, cls: 'num muted' },
+    ],
+    sort: (a, b) => num(a.volt) * num(a.ah) - num(b.volt) * num(b.ah),
+  },
+  box: {
+    label: 'Coffrets DC', singular: 'Coffret', plural: 'coffrets',
+    fields: [
+      f('name', 'Désignation', 'text', { req: 1, ph: 'Ex. Coffret DC 1 string', wide: 1 }),
+      f('strings', 'Nombre de strings', 'number', { req: 1, min: 1, help: '1 pour un coffret « 01 string »' }),
+      f('price', 'Prix unitaire', 'number', { req: 1, min: 0, money: 1 }),
+      f('desc', 'Contenu (fusibles, parafoudre…)', 'text', { wide: 1 }),
+    ],
+    cols: [
+      { h: 'Strings', v: (i) => `${i.strings}`, cls: 'num' },
+      { h: 'Contenu', v: (i) => i.desc || '—', cls: 'muted' },
+    ],
+    sort: (a, b) => num(a.strings) - num(b.strings),
+  },
+  other: {
+    label: 'Autres équipements', singular: 'Équipement', plural: 'équipements',
+    fields: [
+      f('name', 'Désignation', 'text', { req: 1, ph: 'Ex. Câble solaire 6 mm²', wide: 1 }),
+      f('sub', 'Famille', 'select', { opts: OTHER_SUBCATS }),
+      f('unit', 'Unité', 'text', { ph: 'pièce, m, lot…' }),
+      f('price', 'Prix unitaire', 'number', { req: 1, min: 0, money: 1 }),
+      f('auto', 'Ajout automatique au devis', 'select', { opts: AUTO_RULES, wide: 1 }),
+      f('ratio', 'Quantité par unité de la règle', 'number', { step: 0.1, min: 0, help: 'Ex. 30 m de câble par string' }),
+      f('onlyBat', 'Seulement si le système a des batteries', 'check', { wide: 1 }),
+    ],
+    cols: [
+      { h: 'Famille', v: (i) => i.sub || '—' },
+      { h: 'Unité', v: (i) => i.unit || 'pièce', cls: 'muted' },
+      { h: 'Ajout auto', v: (i) => autoLabel(i), cls: 'muted' },
+    ],
+    sort: (a, b) => (a.sub || '').localeCompare(b.sub || '') || (a.name || '').localeCompare(b.name || ''),
+  },
+};
+
+const CAT_ORDER = ['panel', 'inverter', 'battery', 'box', 'other'];
+
+function autoLabel(i) {
+  if (!i.auto || i.auto === 'none') return 'Non';
+  const r = AUTO_RULES.find((x) => x[0] === i.auto);
+  const base = r ? r[1].toLowerCase() : '';
+  return `${num(i.ratio) || 1} ${base}${i.onlyBat ? ' (si batteries)' : ''}`;
+}
+
+function num(v) {
+  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+  const n = parseFloat(String(v ?? '').replace(/\s/g, '').replace(',', '.'));
+  return Number.isFinite(n) ? n : 0;
+}
+
+function fmt(n, dec = 0, min = 0) {
+  return new Intl.NumberFormat('fr-FR', { maximumFractionDigits: dec, minimumFractionDigits: Math.min(min, dec) }).format(num(n)).replace(/[\u202f\u00a0]/g, '\u00a0');
+}
+
+// ---------- Exemples de catalogue (à remplacer par les vrais tarifs) ----------
+const s = (id, cat, o) => ({ id, cat, sample: true, ...o });
+const SAMPLE_CATALOG = [
+  s('sp200', 'panel', { name: 'Panneau monocristallin 200 Wc', power: 200, price: 38000, voc: 22.8, vmp: 18.6, isc: 10.8 }),
+  s('sp330', 'panel', { name: 'Panneau monocristallin 330 Wc', power: 330, price: 62000, voc: 46.2, vmp: 37.6, isc: 9.1 }),
+  s('sp450', 'panel', { name: 'Panneau monocristallin 450 Wc', power: 450, price: 85000, voc: 49.9, vmp: 41.5, isc: 11.4 }),
+  s('sp550', 'panel', { name: 'Panneau monocristallin 550 Wc', power: 550, price: 100000, voc: 49.6, vmp: 41.6, isc: 13.9 }),
+
+  s('si1', 'inverter', { name: 'Onduleur hybride 1 kVA 12 V', type: 'Off-grid', power: 1000, batV: 12, mpptMin: 15, mpptMax: 80, vocMax: 100, pvMax: 600, imax: 40, price: 120000 }),
+  s('si15', 'inverter', { name: 'Onduleur hybride 1,5 kVA 24 V', type: 'Hybride', power: 1500, batV: 24, mpptMin: 30, mpptMax: 115, vocMax: 145, pvMax: 1800, imax: 27, price: 220000 }),
+  s('si3', 'inverter', { name: 'Onduleur hybride 3 kVA 24 V', type: 'Hybride', power: 3000, batV: 24, mpptMin: 60, mpptMax: 115, vocMax: 145, pvMax: 3200, imax: 27, price: 340000 }),
+  s('si5', 'inverter', { name: 'Onduleur hybride 5 kVA 48 V', type: 'Hybride', power: 5000, batV: 48, mpptMin: 120, mpptMax: 430, vocMax: 500, pvMax: 6000, imax: 22, price: 560000 }),
+  s('si8', 'inverter', { name: 'Onduleur hybride 8 kVA 48 V (double MPPT)', type: 'Hybride', power: 8000, batV: 48, mpptMin: 90, mpptMax: 450, vocMax: 500, pvMax: 10000, imax: 36, price: 820000 }),
+  s('sig5', 'inverter', { name: 'Onduleur réseau (on-grid) 5 kW', type: 'On-grid', power: 5000, batV: 0, mpptMin: 120, mpptMax: 480, vocMax: 600, pvMax: 7500, imax: 32, price: 380000 }),
+
+  s('sb12g100', 'battery', { name: 'Batterie Gel 12 V 100 Ah', tech: 'Gel', volt: 12, ah: 100, dod: 50, price: 120000 }),
+  s('sb12g200', 'battery', { name: 'Batterie Gel 12 V 200 Ah', tech: 'Gel', volt: 12, ah: 200, dod: 50, price: 230000 }),
+  s('sb12l100', 'battery', { name: 'Batterie Lithium LiFePO4 12,8 V 100 Ah', tech: 'Lithium (LiFePO4)', volt: 12.8, ah: 100, dod: 90, price: 320000 }),
+  s('sb48l100', 'battery', { name: 'Batterie Lithium LiFePO4 51,2 V 100 Ah (5 kWh)', tech: 'Lithium (LiFePO4)', volt: 51.2, ah: 100, dod: 90, price: 950000 }),
+  s('sb48l200', 'battery', { name: 'Batterie Lithium LiFePO4 51,2 V 200 Ah (10 kWh)', tech: 'Lithium (LiFePO4)', volt: 51.2, ah: 200, dod: 90, price: 1700000 }),
+
+  s('sx1', 'box', { name: 'Coffret DC 1 string', strings: 1, desc: 'Sectionneur + fusible + parafoudre DC', price: 45000 }),
+  s('sx2', 'box', { name: 'Coffret DC 2 strings', strings: 2, desc: 'Sectionneur + 2 fusibles + parafoudre DC', price: 70000 }),
+  s('sx4', 'box', { name: 'Coffret DC 4 strings', strings: 4, desc: 'Sectionneur + 4 fusibles + parafoudre DC', price: 120000 }),
+
+  s('so1', 'other', { name: 'Structure de fixation toiture (par panneau)', sub: 'Structure', unit: 'pièce', price: 18000, auto: 'perPanel', ratio: 1 }),
+  s('so2', 'other', { name: 'Câble solaire 6 mm² (rouge/noir)', sub: 'Câble', unit: 'm', price: 1800, auto: 'perString', ratio: 30 }),
+  s('so3', 'other', { name: 'Connecteurs MC4 (paire)', sub: 'Connectique', unit: 'paire', price: 2500, auto: 'perString', ratio: 2 }),
+  s('so4', 'other', { name: 'Câble batterie 35 mm² (jeu)', sub: 'Câble', unit: 'jeu', price: 25000, auto: 'perBattery', ratio: 1, onlyBat: true }),
+  s('so5', 'other', { name: 'Disjoncteur DC batterie', sub: 'Protection', unit: 'pièce', price: 30000, auto: 'perInverter', ratio: 1, onlyBat: true }),
+  s('so6', 'other', { name: 'Coffret AC (disjoncteur + différentiel)', sub: 'Protection', unit: 'pièce', price: 40000, auto: 'perInverter', ratio: 1 }),
+  s('so7', 'other', { name: 'Mise à la terre (piquet + câble)', sub: 'Protection', unit: 'lot', price: 35000, auto: 'fixed', ratio: 1 }),
+  s('so8', 'other', { name: 'Régulateur de charge MPPT 60 A', sub: 'Régulateur', unit: 'pièce', price: 150000, auto: 'none', ratio: 1 }),
+];
+
+// ---------- Équipements courants (puissance W, appel au démarrage ×, h jour, h nuit) ----------
+const PRESETS = [
+  ['Lampe LED 10 W', 10, 1, 0, 5],
+  ['Ventilateur', 60, 1, 4, 6],
+  ['Télévision LED', 80, 1, 2, 4],
+  ['Réfrigérateur', 150, 3, 8, 8],
+  ['Congélateur', 200, 3, 8, 8],
+  ['Ordinateur portable', 60, 1, 5, 0],
+  ['Décodeur TV', 20, 1, 3, 4],
+  ['Box internet / routeur', 15, 1, 12, 12],
+  ['Chargeur téléphone', 10, 1, 1, 2],
+  ['Machine à laver', 500, 2, 1, 0],
+  ['Fer à repasser', 1000, 1, 0.5, 0],
+  ['Micro-ondes', 1000, 1, 0.3, 0],
+  ['Climatiseur 9000 BTU', 900, 3, 2, 4],
+  ['Pompe à eau 0,5 CV', 370, 3, 1, 0],
+  ['Bouilloire électrique', 1500, 1, 0.3, 0],
+  ['Ordinateur de bureau', 150, 1, 5, 0],
+];
+
+const MODES = {
+  offgrid: { label: 'Site isolé', sub: 'Autonome, sans réseau', desc: 'Panneaux + batteries. Tout est couvert par le solaire.' },
+  hybrid: { label: 'Hybride', sub: 'Réseau ou groupe + batteries', desc: 'Panneaux + batteries, avec le réseau en secours.' },
+  ongrid: { label: 'Raccordé réseau', sub: 'Sans batterie', desc: 'Panneaux + onduleur réseau. Pas de stockage.' },
+};
+
+const DEFAULT_PARAMS = {
+  mode: 'hybrid',
+  sun: 5, // heures de plein soleil / jour
+  pr: 75, // rendement global de l'installation (%)
+  simult: 80, // simultanéité (%)
+  marginInv: 20, // marge de sécurité onduleur (%)
+  autonomy: 1, // jours d'autonomie
+  etaBat: 90, // rendement batterie (%)
+  etaInv: 95, // rendement onduleur (%)
+  coverage: 100, // couverture solaire visée (%)
+  vsys: 'auto',
+  kVoc: 1.1, // correction du Voc à basse température
+};
+
+const DEFAULT_SETTINGS = {
+  company: { name: 'Mon entreprise solaire', address: '', phone: '', email: '', taxId: '', logo: '' },
+  currency: 'FCFA',
+  quotePrefix: 'DV',
+  quoteCounter: 0,
+  validityDays: 30,
+  tva: 0,
+  laborPct: 10,
+  payTerms: 'Acompte de 50 % à la commande, solde à la mise en service.',
+  notes: "Installation réalisée selon les règles de l'art. Garantie des équipements selon les conditions du constructeur.",
+  defaults: { ...DEFAULT_PARAMS },
+};
+
+function newProject(settings, extra = {}) {
+  const d = { ...DEFAULT_PARAMS, ...(settings.defaults || {}) };
+  return {
+    id: uid(),
+    createdAt: Date.now(),
+    updatedAt: Date.now(),
+    client: { name: '', phone: '', email: '', address: '', city: '' },
+    params: d,
+    appliances: [],
+    sel: { panel: 'auto', inverter: 'auto', battery: 'auto', box: 'auto' },
+    quote: {
+      number: '', date: today(), validityDays: settings.validityDays ?? 30,
+      discountPct: 0, laborMode: 'pct', laborValue: settings.laborPct ?? 0, transport: 0,
+      tva: settings.tva ?? 0, notes: settings.notes || '', payTerms: settings.payTerms || '', lines: [],
+    },
+    ...extra,
+  };
+}
+
+function sampleProject(settings) {
+  const p = newProject(settings, { sample: true });
+  p.client = { name: 'Client exemple', phone: '', email: '', address: 'Villa R+1', city: 'Dakar' };
+  const A = (name, qty, watts, surge, hDay, hNight) => ({ id: uid(), name, qty, watts, surge, hDay, hNight });
+  p.appliances = [
+    A('Lampe LED 10 W', 10, 10, 1, 0, 5),
+    A('Télévision LED', 1, 80, 1, 2, 4),
+    A('Réfrigérateur', 1, 150, 3, 8, 8),
+    A('Ventilateur', 3, 60, 1, 4, 6),
+    A('Ordinateur portable', 1, 60, 1, 5, 0),
+    A('Décodeur TV', 1, 20, 1, 3, 4),
+    A('Chargeur téléphone', 4, 10, 1, 2, 2),
+  ];
+  return p;
+}
+
+// ===== calc.js =====
+// Moteur de dimensionnement et de devis (fonctions pures, sans accès au DOM).
+
+const INVERTER_TYPES = { offgrid: ['Off-grid', 'Hybride'], hybrid: ['Hybride'], ongrid: ['On-grid', 'Hybride'] };
+const SURGE_RATIO = 2; // un onduleur supporte ~2× sa puissance nominale quelques secondes
+
+// ---------- 1. Besoins du client ----------
+function needs(p) {
+  const P = p.params;
+  let eDay = 0, eNight = 0, pTot = 0, maxExtra = 0, maxLine = 0, count = 0;
+  for (const a of p.appliances) {
+    const q = num(a.qty), w = num(a.watts);
+    if (q <= 0 || w <= 0) continue;
+    count++;
+    eDay += q * w * num(a.hDay);
+    eNight += q * w * num(a.hNight);
+    pTot += q * w;
+    maxExtra = Math.max(maxExtra, w * (Math.max(1, num(a.surge)) - 1));
+    maxLine = Math.max(maxLine, q * w);
+  }
+  const pSim = Math.min(pTot, Math.max(pTot * (num(P.simult) / 100), maxLine));
+  const pInvReq = Math.max(pSim * (1 + num(P.marginInv) / 100), (pSim + maxExtra) / SURGE_RATIO);
+  return { count, eDay, eNight, eTotal: eDay + eNight, pTot, pSim, maxExtra, pInvReq };
+}
+
+const applianceWh = (a) => num(a.qty) * num(a.watts) * (num(a.hDay) + num(a.hNight));
+
+// ---------- 2. Strings (panneaux en série / parallèle) ----------
+function stringConfig(pan, inv, nWanted, kVoc) {
+  const voc = num(pan.voc), vmp = num(pan.vmp), isc = num(pan.isc);
+  const vocMax = num(inv?.vocMax), mpMin = num(inv?.mpptMin), mpMax = num(inv?.mpptMax), imax = num(inv?.imax);
+  if (!inv || !voc || !vmp || !vocMax) {
+    return { known: false, ok: true, Ns: Math.max(1, nWanted), Nstr: 1, total: Math.max(1, nWanted), issues: [] };
+  }
+  let sMax = Math.floor(vocMax / (voc * kVoc));
+  if (mpMax) sMax = Math.min(sMax, Math.floor(mpMax / vmp));
+  const sMin = Math.max(1, mpMin ? Math.ceil(mpMin / (vmp * 0.85)) : 1);
+  if (sMax < 1 || sMin > sMax) {
+    return {
+      known: true, ok: false, Ns: 0, Nstr: 0, total: 0, sMin, sMax,
+      issues: [`Panneau incompatible avec la plage de tension de l'onduleur (série possible : ${sMin} à ${Math.max(sMax, 0)} panneaux).`],
+    };
+  }
+  let best = null;
+  for (let Ns = sMin; Ns <= sMax; Ns++) {
+    const Nstr = Math.max(1, Math.ceil(nWanted / Ns));
+    const total = Ns * Nstr;
+    const extra = total - nWanted;
+    const bad = imax && isc && Nstr * isc > imax ? 1 : 0;
+    const better = !best || bad < best.bad || (bad === best.bad && (extra < best.extra || (extra === best.extra && Ns > best.Ns)));
+    if (better) best = { Ns, Nstr, total, extra, bad };
+  }
+  const issues = [];
+  if (best.bad) {
+    issues.push(`Courant PV (${(best.Nstr * isc).toFixed(1)} A) supérieur au maximum de l'onduleur (${imax} A).`);
+  }
+  return { known: true, ok: true, ...best, sMin, sMax, vocString: best.Ns * voc * kVoc, vmpString: best.Ns * vmp, issues };
+}
+
+// ---------- 3. Dimensionnement complet ----------
+function size(p, catalog) {
+  const P = p.params, mode = P.mode, N = needs(p);
+  const hasBat = mode !== 'ongrid';
+  const alerts = [];
+  const by = (cat) => catalog.filter((i) => i.cat === cat);
+  const sun = num(P.sun) > 0 ? num(P.sun) : 5;
+  const pr = Math.max(0.3, num(P.pr) / 100);
+  const etaB = Math.max(0.3, num(P.etaBat) / 100);
+  const etaI = Math.max(0.3, num(P.etaInv) / 100);
+  const autonomy = Math.max(1, num(P.autonomy) || 1);
+  const cov = mode === 'offgrid' ? 1 : Math.max(0.1, num(P.coverage) / 100);
+  const kVoc = num(P.kVoc) || 1.1;
+
+  const R = { N, mode, hasBat, sun, pr, alerts, ready: N.count > 0 };
+  if (!R.ready) {
+    alerts.push({ lvl: 'info', msg: "Ajoutez au moins un équipement à l'étape « Client & besoins » pour lancer le dimensionnement." });
+    return R;
+  }
+
+  // Énergie à produire et à stocker
+  R.eStore = hasBat ? N.eNight + (autonomy - 1) * N.eTotal : 0;
+  R.ePv = mode === 'ongrid' ? N.eTotal * cov : (N.eDay + N.eNight / etaB) * cov;
+  R.pvReq = R.ePv / (sun * pr); // Wc
+
+  // --- Évaluation d'un panneau avec un onduleur donné ---
+  const evalPanel = (pan, invSel) => {
+    const power = num(pan.power);
+    if (!power) return null;
+    const nI = invSel ? invSel.n : 1;
+    const n0 = Math.max(1, Math.ceil(R.pvReq / power));
+    const perInv = Math.ceil(n0 / nI);
+    const cfg = stringConfig(pan, invSel?.item, perInv, kVoc);
+    const total = cfg.ok ? cfg.total * nI : 0;
+    const pvPerInv = cfg.total * power;
+    const pvOk = !num(invSel?.item.pvMax) || pvPerInv <= num(invSel.item.pvMax);
+    return { item: pan, n0, perInv, cfg, total, kwc: (total * power) / 1000, pvPerInv, pvOk, cost: total * num(pan.price) };
+  };
+  // Classement : compatibilité d'abord, puis coût. À coût voisin (±8 %), on préfère les panneaux les plus puissants (moins de pose).
+  const rankPanels = (list) => {
+    list.sort((a, b) => Number(b.pvOk) - Number(a.pvOk) || a.cfg.issues.length - b.cfg.issues.length || a.cost - b.cost);
+    if (!list.length) return list;
+    const top = list[0];
+    const near = list.filter((x) => x.pvOk === top.pvOk && x.cfg.issues.length === top.cfg.issues.length && x.cost <= top.cost * 1.08);
+    near.sort((a, b) => num(b.item.power) - num(a.item.power) || a.cost - b.cost);
+    return [near[0], ...list.filter((x) => x !== near[0])];
+  };
+
+  // --- Onduleur ---
+  const vFilter = hasBat && P.vsys !== 'auto' ? num(P.vsys) : 0;
+  const types = INVERTER_TYPES[mode];
+  const invList = by('inverter').filter((i) => types.includes(i.type) && num(i.power) > 0 && (!vFilter || num(i.batV) === vFilter));
+  let inv = null, invAuto = true;
+  const chosenInv = p.sel.inverter !== 'auto' ? catalog.find((i) => i.id === p.sel.inverter && i.cat === 'inverter') : null;
+  if (chosenInv) {
+    invAuto = false;
+    inv = { item: chosenInv, n: Math.max(1, Math.ceil(N.pInvReq / num(chosenInv.power))) };
+  } else {
+    const panels = by('panel');
+    const scored = invList.map((i) => {
+      const n = Math.max(1, Math.ceil(N.pInvReq / num(i.power)));
+      const sel = { item: i, n };
+      const best = rankPanels(panels.map((pn) => evalPanel(pn, sel)).filter((x) => x && x.cfg.ok))[0];
+      const feasible = !!best && best.pvOk && !best.cfg.issues.length;
+      return { item: i, n, feasible, cost: n * num(i.price) + (best ? best.cost : 0) };
+    });
+    scored.sort((a, b) => Number(b.feasible) - Number(a.feasible) || a.cost - b.cost || a.n - b.n);
+    if (scored.length) inv = { item: scored[0].item, n: scored[0].n };
+  }
+  R.inv = inv ? { ...inv, auto: invAuto } : null;
+  if (!inv) {
+    alerts.push({
+      lvl: 'err',
+      msg: `Aucun onduleur du catalogue (${types.join(' / ')}${vFilter ? `, ${vFilter} V` : ''}) ne convient. Ajoutez-en un dans le catalogue.`,
+    });
+  } else {
+    if (inv.n > 1) alerts.push({ lvl: 'warn', msg: `${inv.n} onduleurs identiques en parallèle sont nécessaires pour ${fmtW(N.pInvReq)} (vérifiez que le modèle est « parallélisable »).` });
+    if (!invAuto && !INVERTER_TYPES[mode].includes(inv.item.type)) {
+      alerts.push({ lvl: 'warn', msg: `Le type d'onduleur « ${inv.item.type} » ne correspond pas au système choisi.` });
+    }
+    alerts.push({ lvl: 'ok', msg: `Puissance onduleur : ${fmtW(num(inv.item.power) * inv.n)} installés pour ${fmtW(N.pInvReq)} requis.` });
+  }
+
+  // --- Tension du système ---
+  if (hasBat) {
+    R.vsys = inv && num(inv.item.batV) ? num(inv.item.batV) : vFilter || (N.pInvReq <= 1200 ? 12 : N.pInvReq <= 3500 ? 24 : 48);
+  }
+
+  // --- Batteries ---
+  if (hasBat) {
+    const evalBat = (b) => {
+      const dod = (num(b.dod) || 80) / 100;
+      const volt = num(b.volt), ah = num(b.ah);
+      if (!volt || !ah) return null;
+      const series = Math.max(1, Math.round(R.vsys / volt));
+      const okV = Math.abs(series * volt - R.vsys) / R.vsys <= 0.12;
+      const needWh = R.eStore / (dod * etaI);
+      const ahNeed = needWh / R.vsys;
+      const parallel = Math.max(1, Math.ceil(ahNeed / ah));
+      const total = series * parallel;
+      return { item: b, series, parallel, total, okV, needWh, cost: total * num(b.price), capKwh: (total * volt * ah) / 1000, usableKwh: (total * volt * ah * dod) / 1000 };
+    };
+    const chosen = p.sel.battery !== 'auto' ? catalog.find((i) => i.id === p.sel.battery && i.cat === 'battery') : null;
+    let bat = null;
+    if (chosen) bat = evalBat(chosen);
+    else {
+      const all = by('battery').map(evalBat).filter((x) => x && x.okV);
+      all.sort((a, b) => a.cost - b.cost || a.total - b.total);
+      bat = all[0] || null;
+    }
+    R.bat = bat ? { ...bat, auto: !chosen } : null;
+    if (!bat) {
+      alerts.push({ lvl: 'err', msg: `Aucune batterie compatible avec un système ${R.vsys} V dans le catalogue.` });
+    } else {
+      if (!bat.okV) alerts.push({ lvl: 'err', msg: `La batterie ${bat.item.volt} V ne se couple pas à un système ${R.vsys} V.` });
+      alerts.push({ lvl: 'ok', msg: `Stockage : ${bat.capKwh.toFixed(1).replace('.', ',')} kWh installés (${bat.usableKwh.toFixed(1).replace('.', ',')} kWh utilisables) pour ${(R.eStore / 1000).toFixed(1).replace('.', ',')} kWh à stocker.` });
+    }
+  }
+
+  // --- Panneaux et strings ---
+  const nInv = inv ? inv.n : 1;
+  const chosenPan = p.sel.panel !== 'auto' ? catalog.find((i) => i.id === p.sel.panel && i.cat === 'panel') : null;
+  let pan = null;
+  if (chosenPan) pan = evalPanel(chosenPan, inv);
+  else {
+    pan = rankPanels(by('panel').map((pn) => evalPanel(pn, inv)).filter((x) => x && x.cfg.ok))[0] || null;
+  }
+  R.pan = pan ? { ...pan, auto: !chosenPan } : null;
+  if (!pan) {
+    alerts.push({ lvl: 'err', msg: by('panel').length ? "Aucun panneau du catalogue n'est compatible avec l'onduleur retenu (plage de tension)." : 'Aucun panneau dans le catalogue.' });
+  } else {
+    if (!pan.cfg.ok) pan.cfg.issues.forEach((m) => alerts.push({ lvl: 'err', msg: m }));
+    else {
+      pan.cfg.issues.forEach((m) => alerts.push({ lvl: 'warn', msg: m }));
+      if (!pan.cfg.known) alerts.push({ lvl: 'warn', msg: 'Fiche technique incomplète (Voc, Vmp ou caractéristiques MPPT) : la configuration des strings n\'a pas pu être vérifiée.' });
+      if (!pan.pvOk) alerts.push({ lvl: 'warn', msg: `La puissance PV par onduleur (${fmtW(pan.pvPerInv)}) dépasse le maximum accepté (${fmtW(num(inv.item.pvMax))}).` });
+      if (pan.cfg.known && pan.cfg.ok && !pan.cfg.issues.length && pan.pvOk) {
+        alerts.push({ lvl: 'ok', msg: `Strings compatibles avec l'onduleur : ${pan.cfg.Ns} panneaux en série (${Math.round(pan.cfg.vmpString)} V en fonctionnement, ${Math.round(pan.cfg.vocString)} V à vide à froid).` });
+      }
+      const ratio = inv ? (pan.kwc * 1000) / (num(inv.item.power) * inv.n) : 0;
+      if (ratio > 1.6) alerts.push({ lvl: 'warn', msg: `Champ PV très supérieur à l'onduleur (ratio DC/AC ${ratio.toFixed(2).replace('.', ',')}) : écrêtage possible.` });
+    }
+  }
+  R.prodDay = pan ? pan.kwc * sun * pr : 0; // kWh/jour
+  R.strings = pan && pan.cfg.ok ? pan.cfg.Nstr * nInv : 0;
+
+  // --- Coffrets DC ---
+  const evalBox = (b) => {
+    const cap = Math.max(1, num(b.strings));
+    const qty = Math.max(1, Math.ceil(R.strings / cap));
+    return { item: b, qty, cost: qty * num(b.price) };
+  };
+  const chosenBox = p.sel.box !== 'auto' ? catalog.find((i) => i.id === p.sel.box && i.cat === 'box') : null;
+  let box = null;
+  if (R.strings > 0) {
+    if (chosenBox) box = evalBox(chosenBox);
+    else {
+      const all = by('box').map(evalBox);
+      all.sort((a, b) => a.cost - b.cost || a.qty - b.qty);
+      box = all[0] || null;
+    }
+  }
+  R.box = box ? { ...box, auto: !chosenBox } : null;
+  if (R.strings > 0 && !box) alerts.push({ lvl: 'warn', msg: 'Aucun coffret DC dans le catalogue pour regrouper les strings.' });
+  else if (box) alerts.push({ lvl: 'ok', msg: `${R.strings} string${R.strings > 1 ? 's' : ''} → ${box.qty} coffret${box.qty > 1 ? 's' : ''} « ${box.item.name} ».` });
+
+  // --- Autres équipements automatiques ---
+  R.extras = [];
+  for (const it of by('other')) {
+    if (!it.auto || it.auto === 'none') continue;
+    if (it.onlyBat && !hasBat) continue;
+    const base = { perPanel: pan?.total || 0, perString: R.strings, perInverter: inv ? inv.n : 0, perBattery: R.bat?.total || 0, fixed: 1 }[it.auto] || 0;
+    const qty = Math.ceil(base * (num(it.ratio) || 1) - 1e-9);
+    if (qty > 0) R.extras.push({ item: it, qty });
+  }
+
+  // Coût matériel
+  R.equipCost = lineCost(buildLines(R));
+  return R;
+}
+
+const fmtW = (w) => (w >= 1000 ? `${(w / 1000).toFixed(2).replace('.', ',').replace(/,?0+$/, '')} kW` : `${Math.round(w)} W`);
+
+// ---------- 4. Lignes de devis ----------
+let _lid = 0;
+const lid = () => 'l' + Date.now().toString(36) + (_lid++).toString(36);
+
+function buildLines(R) {
+  const L = [];
+  const add = (cat, item, qty, name, unit = 'pièce') => L.push({ id: lid(), cat, itemId: item.id, name, qty, unit, price: num(item.price), manual: false });
+  if (R.pan && R.pan.total) add('panel', R.pan.item, R.pan.total, `${R.pan.item.name}`);
+  if (R.inv) add('inverter', R.inv.item, R.inv.n, R.inv.item.name);
+  if (R.hasBat && R.bat) add('battery', R.bat.item, R.bat.total, R.bat.item.name);
+  if (R.box) add('box', R.box.item, R.box.qty, R.box.item.name);
+  for (const e of R.extras || []) add('other', e.item, e.qty, e.item.name, e.item.unit || 'pièce');
+  return L;
+}
+
+const lineCost = (lines) => lines.reduce((s, l) => s + num(l.qty) * num(l.price), 0);
+
+// ---------- 5. Totaux du devis ----------
+function totals(q) {
+  const sub = (q.lines || []).reduce((s, l) => s + num(l.qty) * num(l.price), 0);
+  const discount = sub * (num(q.discountPct) / 100);
+  const net = sub - discount;
+  const labor = q.laborMode === 'fixed' ? num(q.laborValue) : net * (num(q.laborValue) / 100);
+  const transport = num(q.transport);
+  const ht = net + labor + transport;
+  const tva = ht * (num(q.tva) / 100);
+  return { sub, discount, net, labor, transport, ht, tva, ttc: ht + tva };
+}
+
+function catLabel(cat) {
+  return CATS[cat]?.label || 'Divers';
+}
+
+// ===== ui.js =====
+// Aides d'interface : échappement, icônes, modale, notifications.
+
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+
+const I = (d, extra = '') => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>`;
+const ICONS = {
+  folder: I('<path d="M3 7a2 2 0 0 1 2-2h4l2 2.5h8a2 2 0 0 1 2 2V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>'),
+  plug: I('<path d="M9 2v5M15 2v5M6 7h12v4a6 6 0 0 1-12 0zM12 17v5"/>'),
+  calc: I('<rect x="5" y="2.5" width="14" height="19" rx="2.5"/><path d="M8.5 7h7M8.5 12h.01M12 12h.01M15.5 12h.01M8.5 16h.01M12 16h.01M15.5 16h.01"/>'),
+  file: I('<path d="M14 2.5H7a2 2 0 0 0-2 2v15a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7.5z"/><path d="M14 2.5V8h5M9 13h6M9 17h6"/>'),
+  box: I('<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="m3 8 9 5 9-5M12 13v8"/>'),
+  gear: I('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 0 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 0 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 0 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 0 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+  trash: I('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13M9 7V4h6v3"/>'),
+  edit: I('<path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z"/>'),
+  copy: I('<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>'),
+  plus: I('<path d="M12 5v14M5 12h14"/>'),
+  down: I('<path d="M12 4v12M7 11l5 5 5-5M5 20h14"/>'),
+  up: I('<path d="M12 16V4M7 9l5-5 5 5M5 20h14"/>'),
+  arrow: I('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  back: I('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
+  refresh: I('<path d="M20 11a8 8 0 0 0-14.5-4M4 5v4h4M4 13a8 8 0 0 0 14.5 4M20 19v-4h-4"/>'),
+  ok: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m8 12.4 2.8 2.8L16 9.6"/></svg>`,
+  warn: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></svg>`,
+  err: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="m15 9-6 6M9 9l6 6"/></svg>`,
+  info: `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5M12 7.8h.01"/></svg>`,
+};
+
+// ---------- Notifications ----------
+function toast(msg, isErr = false) {
+  $$('.toast').forEach((t) => t.remove());
+  const t = document.createElement('div');
+  t.className = 'toast' + (isErr ? ' err' : '');
+  t.setAttribute('role', 'status');
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 3200);
+}
+
+// ---------- Modale ----------
+let lastFocus = null;
+function closeModal() {
+  $$('.ov').forEach((o) => o.remove());
+  document.removeEventListener('keydown', escHandler);
+  lastFocus?.focus?.();
+}
+const escHandler = (e) => { if (e.key === 'Escape') closeModal(); };
+
+function openModal({ title, body, saveLabel = 'Enregistrer', cancelLabel = 'Annuler', danger = false, onSave, hideCancel = false }) {
+  closeModal();
+  lastFocus = document.activeElement;
+  const ov = document.createElement('div');
+  ov.className = 'ov';
+  ov.innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <header><h3>${esc(title)}</h3><button class="ibtn" data-x aria-label="Fermer">✕</button></header>
+    <form><div class="body">${body}<div class="err-msg" data-err role="alert"></div></div>
+    <footer>${hideCancel ? '' : `<button type="button" class="btn ghost" data-x>${esc(cancelLabel)}</button>`}${onSave ? `<button type="submit" class="btn ${danger ? 'danger' : 'primary'}">${esc(saveLabel)}</button>` : ''}</footer></form></div>`;
+  document.body.appendChild(ov);
+  ov.addEventListener('mousedown', (e) => { if (e.target === ov) closeModal(); });
+  $$('[data-x]', ov).forEach((b) => b.addEventListener('click', closeModal));
+  document.addEventListener('keydown', escHandler);
+  const form = $('form', ov);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const setErr = (m) => { $('[data-err]', ov).textContent = m || ''; };
+    try {
+      const res = await onSave?.(form, setErr);
+      if (res !== false) closeModal();
+    } catch (err) { setErr(err.message || String(err)); }
+  });
+  const first = $('input:not([type=hidden]), select, textarea', ov) || $('button.btn', ov);
+  first?.focus();
+  return ov;
+}
+
+// ---------- Formulaire généré depuis un schéma ----------
+function fieldHTML(f, val, currency) {
+  const id = 'f_' + f.k;
+  const wide = f.wide ? ' wide' : '';
+  const help = f.help ? `<div class="help">${esc(f.help)}</div>` : '';
+  const req = f.req ? ' required' : '';
+  if (f.t === 'check') {
+    return `<div class="fld${wide}"><label class="chk"><input type="checkbox" id="${id}" name="${f.k}" ${val ? 'checked' : ''}> ${esc(f.l)}</label></div>`;
+  }
+  if (f.t === 'select') {
+    const first = Array.isArray(f.opts[0]) ? f.opts[0][0] : f.opts[0];
+    const opts = f.opts.map((o) => { const [v, l] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(v)}" ${String(val ?? first) === String(v) ? 'selected' : ''}>${esc(l)}</option>`; }).join('');
+    return `<div class="fld${wide}"><label for="${id}">${esc(f.l)}</label><select id="${id}" name="${f.k}">${opts}</select>${help}</div>`;
+  }
+  const unit = f.money ? currency : '';
+  const attrs = f.t === 'number' ? ` inputmode="decimal" step="${f.step || 'any'}" ${f.min != null ? `min="${f.min}"` : ''} ${f.max != null ? `max="${f.max}"` : ''}` : '';
+  const input = `<input type="${f.t}" id="${id}" name="${f.k}" value="${esc(val ?? '')}" placeholder="${esc(f.ph || '')}"${attrs}${req} autocomplete="off">`;
+  return `<div class="fld${wide}"><label for="${id}">${esc(f.l)}${f.req ? ' *' : ''}</label>${unit ? `<div class="with-unit">${input}<span>${esc(unit)}</span></div>` : input}${help}</div>`;
+}
+
+const money = (n, cur) => `${fmt(Math.round(num(n)))}\u00a0${cur}`;
+
+function readForm(form, fields) {
+  const o = {};
+  for (const f of fields) {
+    const el = form.elements[f.k];
+    if (!el) continue;
+    if (f.t === 'check') o[f.k] = el.checked;
+    else if (f.t === 'number') o[f.k] = el.value === '' ? '' : num(el.value);
+    else o[f.k] = el.value.trim();
+  }
+  return o;
+}
+
+function dateFR(iso) {
+  if (!iso) return '';
+  const [y, m, d] = String(iso).slice(0, 10).split('-');
+  return y && m && d ? `${d}/${m}/${y}` : iso;
+}
+
+// ===== quote.js =====
+// Mise en page du devis (aperçu à l'écran et fichier téléchargeable).
+
+
+
+const PAPER_CSS = `
+.paper{--blue:#2E77AE;--navy:#0d2137;--ice:#E0EAF5;--line:#d2dfed;--muted:#566f89;--orange:#FF8E2B;
+ background:#fff;color:var(--navy);font-family:'Poppins',system-ui,sans-serif;font-size:12.5px;line-height:1.5;
+ padding:40px 44px;max-width:840px;min-width:640px;margin:0 auto;border:1px solid var(--line);border-radius:6px;box-shadow:0 8px 30px rgba(13,33,55,.1)}
+.paper *{box-sizing:border-box}
+.paper,.paper *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.q-head{display:flex;justify-content:space-between;align-items:flex-start;gap:28px;padding-bottom:18px;border-bottom:3px solid var(--blue)}
+.q-co{display:flex;gap:14px;align-items:flex-start}
+.q-co img{max-height:62px;max-width:150px;object-fit:contain}
+.q-co b{font-size:16px;font-weight:700;display:block;line-height:1.25}
+.q-co div{color:var(--muted);font-size:11.5px}
+.q-ti{text-align:right;flex:none}
+.q-ti h1{margin:0;font-size:30px;font-weight:700;letter-spacing:.04em;color:var(--blue);line-height:1.1}
+.q-ti div{font-size:12px;color:var(--muted)}
+.q-ti div b{color:var(--navy);font-weight:600}
+.q-boxes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:20px 0 6px}
+.q-box{background:var(--ice);border-radius:10px;padding:12px 16px}
+.q-box h4{margin:0 0 5px;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--blue);font-weight:700}
+.q-box p{margin:0}
+.q-box .big{font-weight:600;font-size:14px}
+.q-box dl{display:grid;grid-template-columns:auto 1fr;gap:1px 12px;margin:0}
+.q-box dt{color:var(--muted)}
+.q-box dd{margin:0;font-weight:500;text-align:right}
+table.q-lines{width:100%;border-collapse:collapse;margin-top:16px}
+.q-lines th{background:var(--navy);color:#fff;text-align:left;font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;padding:8px 10px;font-weight:600}
+.q-lines th.r,.q-lines td.r{text-align:right}
+.q-lines td{padding:8px 10px;border-bottom:1px solid #e3ebf4;vertical-align:top}
+.q-lines tr.grp td{background:var(--ice);font-weight:700;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:var(--blue);padding:6px 10px}
+.q-lines td.n{color:var(--muted);width:30px}
+.q-lines td.t{font-weight:600;white-space:nowrap}
+.q-tot{margin:14px 0 0 auto;width:min(330px,100%)}
+.q-tot div{display:flex;justify-content:space-between;gap:16px;padding:4px 10px}
+.q-tot .g{background:var(--navy);color:#fff;border-radius:8px;margin-top:8px;padding:10px 12px;font-size:15px;font-weight:700}
+.q-tot .g span:last-child{color:var(--orange)}
+.q-note{margin-top:22px;display:grid;gap:12px}
+.q-note h4{margin:0 0 2px;font-size:10.5px;letter-spacing:.09em;text-transform:uppercase;color:var(--blue);font-weight:700}
+.q-note p{margin:0;white-space:pre-line;color:#2b4056}
+.q-sign{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-top:26px}
+.q-sign div{border:1px solid var(--line);border-radius:10px;padding:10px 14px;height:104px;font-size:11.5px;color:var(--muted)}
+.q-foot{margin-top:18px;padding-top:10px;border-top:1px solid var(--line);text-align:center;font-size:10.5px;color:var(--muted)}
+.q-empty{text-align:center;color:var(--muted);padding:26px 10px}
+`;
+
+const PRINT_CSS = `
+html{background:#f2f6fb;-webkit-print-color-adjust:exact;print-color-adjust:exact}body{margin:0;padding:24px 12px;font-family:'Poppins',system-ui,sans-serif}
+.bar{max-width:840px;margin:0 auto 16px;display:flex;justify-content:flex-end}
+.bar button{background:#FF8E2B;color:#0d2137;border:0;border-radius:10px;padding:10px 20px;font:600 14px 'Poppins',sans-serif;cursor:pointer}
+@page{size:A4;margin:12mm}
+@media print{html,body{background:#fff;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}.bar{display:none}.paper{border:0;box-shadow:none;padding:0;max-width:none;min-width:0}tr{break-inside:avoid}.q-sign,.q-tot{break-inside:avoid}}
+`;
+
+const GROUPS = ['panel', 'inverter', 'battery', 'box', 'other', 'custom'];
+
+function quoteBody(p, s, R) {
+  const cur = s.currency || '';
+  const q = p.quote;
+  const T = totals(q);
+  const co = s.company || {};
+  const M = (n) => `${fmt(Math.round(n))}\u00a0${esc(cur)}`;
+
+  // Regroupement des lignes par catégorie
+  const lines = (q.lines || []).filter((l) => l.name || num(l.qty));
+  const rows = [];
+  let n = 0;
+  for (const g of GROUPS) {
+    const ls = lines.filter((l) => (CATS[l.cat] ? l.cat : 'custom') === g);
+    if (!ls.length) continue;
+    rows.push(`<tr class="grp"><td colspan="6">${esc(g === 'custom' ? 'Divers' : CATS[g].label)}</td></tr>`);
+    for (const l of ls) {
+      n++;
+      rows.push(`<tr><td class="n">${n}</td><td>${esc(l.name)}</td><td class="r">${fmt(l.qty, 2)}</td><td>${esc(l.unit || 'pièce')}</td><td class="r">${M(num(l.price))}</td><td class="r t">${M(num(l.qty) * num(l.price))}</td></tr>`);
+    }
+  }
+  const table = rows.length
+    ? `<table class="q-lines"><thead><tr><th>N°</th><th>Désignation</th><th class="r">Qté</th><th>Unité</th><th class="r">Prix unitaire</th><th class="r">Total</th></tr></thead><tbody>${rows.join('')}</tbody></table>`
+    : `<div class="q-empty">Aucune ligne dans ce devis.</div>`;
+
+  const hasTva = num(q.tva) > 0;
+  const tot = [
+    `<div><span>Sous-total équipements</span><span>${M(T.sub)}</span></div>`,
+    T.discount > 0 ? `<div><span>Remise (${fmt(q.discountPct, 2)} %)</span><span>− ${M(T.discount)}</span></div>` : '',
+    T.labor > 0 ? `<div><span>Installation et main d'œuvre${q.laborMode === 'pct' ? ` (${fmt(q.laborValue, 2)} %)` : ''}</span><span>${M(T.labor)}</span></div>` : '',
+    T.transport > 0 ? `<div><span>Transport et livraison</span><span>${M(T.transport)}</span></div>` : '',
+    hasTva ? `<div><span>Total HT</span><span>${M(T.ht)}</span></div><div><span>TVA (${fmt(q.tva, 2)} %)</span><span>${M(T.tva)}</span></div>` : '',
+    `<div class="g"><span>${hasTva ? 'Total TTC' : 'Total à payer'}</span><span>${M(T.ttc)}</span></div>`,
+  ].join('');
+
+  // Résumé technique
+  const sum = [];
+  if (R && R.ready) {
+    sum.push(['Type de système', MODES[R.mode]?.label || '']);
+    if (R.pan) sum.push(['Puissance crête', `${fmt(R.pan.kwc, 2)} kWc`]);
+    if (R.prodDay) sum.push(['Production estimée', `${fmt(R.prodDay, 1)} kWh/jour`]);
+    if (R.inv) sum.push(['Onduleur', `${fmt((num(R.inv.item.power) * R.inv.n) / 1000, 2)} kW`]);
+    if (R.hasBat && R.bat) sum.push(['Stockage', `${fmt(R.bat.capKwh, 1)} kWh`]);
+    sum.push(['Besoin du client', `${fmt(R.N.eTotal / 1000, 1)} kWh/jour`]);
+  }
+  const c = p.client || {};
+  const clientLines = [c.name, c.address, c.city, c.phone, c.email].filter(Boolean);
+  const validUntil = (() => {
+    if (!q.date || !num(q.validityDays)) return '';
+    const d = new Date(q.date + 'T12:00:00');
+    d.setDate(d.getDate() + num(q.validityDays));
+    return d.toISOString().slice(0, 10);
+  })();
+
+  const coInfo = [co.address, [co.phone, co.email].filter(Boolean).join(' · '), co.taxId].filter(Boolean).map((x) => `<div>${esc(x)}</div>`).join('');
+  return `
+  <div class="q-head">
+    <div class="q-co">${co.logo ? `<img src="${esc(co.logo)}" alt="">` : ''}<div><b>${esc(co.name || 'Votre entreprise')}</b>${coInfo}</div></div>
+    <div class="q-ti"><h1>DEVIS</h1><div><b>${esc(q.number || 'N° à générer')}</b></div><div>Date : ${esc(dateFR(q.date))}</div>${validUntil ? `<div>Valable jusqu'au ${esc(dateFR(validUntil))}</div>` : ''}</div>
+  </div>
+  <div class="q-boxes">
+    <div class="q-box"><h4>Client</h4>${clientLines.length ? clientLines.map((x, i) => `<p class="${i === 0 ? 'big' : ''}">${esc(x)}</p>`).join('') : '<p>—</p>'}</div>
+    <div class="q-box"><h4>Installation solaire</h4>${sum.length ? `<dl>${sum.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : '<p>—</p>'}</div>
+  </div>
+  ${table}
+  <div class="q-tot">${tot}</div>
+  <div class="q-note">
+    ${q.payTerms ? `<div><h4>Conditions de paiement</h4><p>${esc(q.payTerms)}</p></div>` : ''}
+    ${q.notes ? `<div><h4>Remarques</h4><p>${esc(q.notes)}</p></div>` : ''}
+  </div>
+  <div class="q-sign"><div>Établi par ${esc(co.name || '')}<br>Signature et cachet</div><div>Bon pour accord — le client<br>Date et signature</div></div>
+  <div class="q-foot">${esc(q.number || '')} · ${esc(co.name || '')}</div>`;
+}
+
+function downloadHTML(p, s, R) {
+  return `<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Devis ${esc(p.quote.number || '')} — ${esc(p.client?.name || '')}</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>${PAPER_CSS}${PRINT_CSS}</style></head>
+<body><div class="bar"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></div>
+<div class="paper">${quoteBody(p, s, R)}</div></body></html>`;
+}
+
+// ===== store.js =====
+// Persistance : base de données de la page (privée à l'utilisateur) si disponible,
+// sinon stockage local du navigateur. L'état en mémoire reste la référence.
+
+const LS_KEY = 'solardevis.v1';
+const clone = (o) => JSON.parse(JSON.stringify(o));
+
+const store = {
+  mode: 'local', // 'db' | 'local'
+  settings: clone(DEFAULT_SETTINGS),
+  catalog: [],
+  projects: [],
+  dl: null, // capacité de téléchargement (ou null)
+  onStatus: () => {},
+  _db: null, _meta: null, _timers: {}, _busy: {}, _again: {}, _lsTimer: null,
+};
+
+const withTimeout = (promise, ms) => Promise.race([promise, new Promise((r) => setTimeout(() => r('timeout'), ms))]);
+
+// ---------- Chargement ----------
+async function init() {
+  // Téléchargements (facultatif)
+  try { store.dl = typeof claude !== 'undefined' ? await withTimeout(claude.use('downloads'), 4000) : null; } catch { store.dl = null; }
+  if (store.dl === 'timeout') store.dl = null;
+
+  let loaded = false;
+  try {
+    if (typeof claude !== 'undefined') {
+      const [db, user] = await Promise.all([withTimeout(claude.use('db'), 6000), withTimeout(claude.use('user'), 6000)]);
+      if (db && db !== 'timeout' && user && user !== 'timeout') {
+        const id = await withTimeout(user.id(), 6000);
+        if (id && id !== 'timeout') {
+          store._db = db;
+          store._meta = db.doc(`data/users/${id}/meta`);
+          loaded = await loadFromDb();
+        }
+      }
+    }
+  } catch (e) {
+    console.warn('db indisponible', e);
+    loaded = false;
+  }
+  if (!loaded) loadFromLocal();
+  return store.mode;
+}
+
+async function loadFromDb() {
+  const meta = store._meta;
+  const [m, c, p] = await withTimeout(Promise.all([meta.get(), meta.collection('catalog').get(), meta.collection('projects').get()]), 10000).then((r) => (r === 'timeout' ? null : r));
+  if (!m) return false;
+  store.mode = 'db';
+  const confirmed = !m.metadata.fromCache && !c.metadata.fromCache && !p.metadata.fromCache;
+  const isEmpty = !m.exists && c.empty && p.empty;
+  if (m.exists) store.settings = merge(clone(DEFAULT_SETTINGS), clone(m.data()));
+  store.catalog = c.docs.map((d) => clone(d.data()));
+  store.projects = p.docs.map((d) => clone(d.data()));
+  if (isEmpty) {
+    seed();
+    if (confirmed) {
+      // Premier lancement : on enregistre les exemples
+      persist.settings();
+      store.catalog.forEach((i) => persist.item(i.id));
+      store.projects.forEach((x) => persist.project(x.id));
+    }
+  }
+  return true;
+}
+
+function loadFromLocal() {
+  store.mode = 'local';
+  let data = null;
+  try { data = JSON.parse(localStorage.getItem(LS_KEY) || 'null'); } catch { data = null; }
+  if (data) {
+    store.settings = merge(clone(DEFAULT_SETTINGS), data.settings || {});
+    store.catalog = data.catalog || [];
+    store.projects = data.projects || [];
+  } else {
+    seed();
+    flushLocal();
+  }
+}
+
+function seed() {
+  store.catalog = clone(SAMPLE_CATALOG);
+  store.projects = [sampleProject(store.settings)];
+}
+
+function merge(base, extra) {
+  for (const k of Object.keys(extra || {})) {
+    if (extra[k] && typeof extra[k] === 'object' && !Array.isArray(extra[k]) && base[k] && typeof base[k] === 'object') merge(base[k], extra[k]);
+    else base[k] = extra[k];
+  }
+  return base;
+}
+
+// ---------- Écriture ----------
+function flushLocal() {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify({ settings: store.settings, catalog: store.catalog, projects: store.projects }));
+    store.onStatus('saved');
+  } catch (e) {
+    store.onStatus('error');
+  }
+}
+
+function schedule(key, ref, getData) {
+  store.onStatus('saving');
+  clearTimeout(store._timers[key]);
+  store._timers[key] = setTimeout(() => flushDoc(key, ref, getData), 500);
+}
+
+async function flushDoc(key, ref, getData) {
+  if (store._busy[key]) { store._again[key] = true; return; }
+  store._busy[key] = true;
+  try {
+    const data = getData();
+    if (data === null) await ref().delete();
+    else await ref().set(clone(data));
+    store.onStatus('saved');
+  } catch (e) {
+    console.warn('écriture refusée', e);
+    store.onStatus('error');
+  }
+  store._busy[key] = false;
+  if (store._again[key]) { store._again[key] = false; flushDoc(key, ref, getData); }
+}
+
+function localSoon() {
+  store.onStatus('saving');
+  clearTimeout(store._lsTimer);
+  store._lsTimer = setTimeout(flushLocal, 300);
+}
+
+const persist = {
+  settings() {
+    if (store.mode === 'local') return localSoon();
+    schedule('meta', () => store._meta, () => store.settings);
+  },
+  item(id) {
+    if (store.mode === 'local') return localSoon();
+    schedule('c:' + id, () => store._meta.collection('catalog').doc(id), () => store.catalog.find((i) => i.id === id) || null);
+  },
+  project(id) {
+    if (store.mode === 'local') return localSoon();
+    schedule('p:' + id, () => store._meta.collection('projects').doc(id), () => store.projects.find((i) => i.id === id) || null);
+  },
+};
+
+// ---------- Sauvegarde / restauration ----------
+function exportAll() {
+  return JSON.stringify({ app: 'solardevis', version: 1, exportedAt: new Date().toISOString(), settings: store.settings, catalog: store.catalog, projects: store.projects }, null, 1);
+}
+
+function importAll(text) {
+  const d = JSON.parse(text);
+  if (!d || d.app !== 'solardevis') throw new Error('Fichier non reconnu.');
+  if (d.settings) { store.settings = merge(clone(DEFAULT_SETTINGS), d.settings); persist.settings(); }
+  for (const it of d.catalog || []) {
+    const i = store.catalog.findIndex((x) => x.id === it.id);
+    if (i >= 0) store.catalog[i] = it; else store.catalog.push(it);
+    persist.item(it.id);
+  }
+  for (const pr of d.projects || []) {
+    const i = store.projects.findIndex((x) => x.id === pr.id);
+    if (i >= 0) store.projects[i] = pr; else store.projects.push(pr);
+    persist.project(pr.id);
+  }
+  return { items: (d.catalog || []).length, projects: (d.projects || []).length };
+}
+
+// ===== app.js =====
+// SolarDevis — interface et navigation.
+
+
+
+
+
+const main = $('#main');
+let view = 'projets';
+let cur = null; // projet courant
+let R = null; // dernier résultat de dimensionnement
+let saveState = 'saved';
+let catTab = 'panel';
+let catQuery = '';
+const cur$ = () => store.settings.currency || '';
+const M = (n) => money(n, cur$());
+
+const NAV = [
+  ['projets', 'Projets', 'folder', 0, 'Projets'],
+  ['besoins', 'Client & besoins', 'plug', 1, 'Besoins'],
+  ['dimension', 'Dimensionnement', 'calc', 2, 'Calcul'],
+  ['devis', 'Devis', 'file', 3, 'Devis'],
+  ['catalogue', 'Catalogue de prix', 'box', 0, 'Prix'],
+  ['parametres', 'Paramètres', 'gear', 0, 'Réglages'],
+];
+
+// ---------- Utilitaires ----------
+function getPath(o, path) { return path.split('.').reduce((a, k) => (a == null ? a : a[k]), o); }
+function setPath(o, path, v) {
+  const ks = path.split('.');
+  const last = ks.pop();
+  const t = ks.reduce((a, k) => a[k], o);
+  t[last] = v;
+}
+const projectTitle = (p) => (p.client?.name || '').trim() || 'Projet sans nom';
+const modeLabel = (m) => MODES[m]?.label || m;
+const kwh = (wh, d = 1) => fmt(wh / 1000, d);
+
+function touch() {
+  if (!cur) return;
+  cur.updatedAt = Date.now();
+  persist.project(cur.id);
+}
+
+function ensureProject() {
+  if (cur && store.projects.includes(cur)) return cur;
+  cur = [...store.projects].sort((a, b) => b.updatedAt - a.updatedAt)[0] || null;
+  if (!cur) {
+    cur = newProject(store.settings);
+    store.projects.push(cur);
+    touch();
+  }
+  return cur;
+}
+
+function setSave(s) {
+  saveState = s;
+  const el = $('.savestate');
+  if (!el) return;
+  el.className = 'savestate ' + s;
+  $('span', el).textContent = s === 'saving' ? 'Enregistrement…' : s === 'error' ? "Échec de l'enregistrement" : 'Enregistré';
+}
+store.onStatus = setSave;
+
+// ---------- Navigation ----------
+function renderNav() {
+  $('#nav').innerHTML = NAV.map(([id, label, ic, step, short]) => {
+    const sep = id === 'catalogue' ? '<div class="sep"></div>' : '';
+    return `${sep}<a href="#${id}" class="${view === id ? 'active' : ''}" ${view === id ? 'aria-current="page"' : ''}>${ICONS[ic]}<span class="lb">${esc(label)}</span><span class="sh">${esc(short)}</span>${step ? `<span class="step">${step}</span>` : ''}</a>`;
+  }).join('');
+  $('#sidefoot').textContent = store.mode === 'db' ? 'Données enregistrées dans votre compte' : 'Données enregistrées dans ce navigateur';
+}
+
+function topbar(title, sub, right = '') {
+  return `<div class="topbar"><div class="ttl"><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ''}</div>
+    ${right}<span class="savestate ${saveState}" aria-live="polite"><i></i><span>${saveState === 'saving' ? 'Enregistrement…' : saveState === 'error' ? "Échec de l'enregistrement" : 'Enregistré'}</span></span></div>`;
+}
+
+function stepper() {
+  const steps = [['besoins', 'Client & besoins'], ['dimension', 'Dimensionnement'], ['devis', 'Devis']];
+  const idx = steps.findIndex((s) => s[0] === view);
+  return `<div class="stepper">${steps.map(([id, l], i) => `<a href="#${id}" class="${i === idx ? 'active' : i < idx ? 'done' : ''}"><b>${i < idx ? '✓' : i + 1}</b>${esc(l)}</a>`).join('')}</div>`;
+}
+
+function route() {
+  const h = location.hash.slice(1);
+  view = NAV.some((n) => n[0] === h) ? h : 'projets';
+  if (['besoins', 'dimension', 'devis'].includes(view)) ensureProject();
+  closeModal();
+  renderNav();
+  const v = VIEWS[view];
+  main.innerHTML = v.render();
+  v.mount?.();
+  window.scrollTo(0, 0);
+  document.title = `${NAV.find((n) => n[0] === view)[1]} — SolarDevis`;
+}
+
+const go = (id) => { if (location.hash.slice(1) === id) route(); else location.hash = id; };
+
+// =====================================================================
+// PROJETS
+// =====================================================================
+function vProjets() {
+  const list = [...store.projects].sort((a, b) => b.updatedAt - a.updatedAt);
+  const cards = list.map((p) => {
+    const r = size(p, store.catalog);
+    const t = totals(p.quote);
+    return `<article class="pc ${cur && cur.id === p.id ? 'cur' : ''}">
+      <div><h3>${esc(projectTitle(p))}${p.sample ? ' <span class="tag o">Exemple</span>' : ''}</h3>
+      <div class="meta">${esc([p.client.city, modeLabel(p.params.mode)].filter(Boolean).join(' · '))} · modifié le ${esc(dateFR(new Date(p.updatedAt).toISOString()))}</div></div>
+      <div class="stats">
+        <div><small>Énergie / jour</small><b>${r.N.count ? kwh(r.N.eTotal) + ' kWh' : '—'}</b></div>
+        <div><small>Puissance crête</small><b>${r.pan ? fmt(r.pan.kwc, 2) + ' kWc' : '—'}</b></div>
+      </div>
+      <div class="total">${t.ttc > 0 ? M(t.ttc) : '<span style="color:var(--muted);font-weight:500;font-size:14px">Devis non établi</span>'}</div>
+      <div class="actions">
+        <button class="btn blue sm" data-act="open" data-id="${p.id}">Ouvrir</button>
+        <button class="btn ghost sm" data-act="dup" data-id="${p.id}">${ICONS.copy.replace('20', '15').replace('20', '15')} Dupliquer</button>
+        <button class="ibtn del" data-act="delproj" data-id="${p.id}" aria-label="Supprimer le projet ${esc(projectTitle(p))}">${ICONS.trash}</button>
+      </div></article>`;
+  }).join('');
+  return `${topbar('Projets', 'Un projet = un client, ses besoins, son dimensionnement et son devis.', `<button class="btn primary" data-act="newproj">${ICONS.plus} Nouveau projet</button>`)}
+    ${list.length ? `<div class="plist">${cards}</div>` : `<div class="card empty"><b>Aucun projet pour l'instant</b>Créez votre premier projet pour dimensionner une installation et établir un devis.<div style="margin-top:16px"><button class="btn primary" data-act="newproj">${ICONS.plus} Nouveau projet</button></div></div>`}`;
+}
+
+// =====================================================================
+// 1. CLIENT & BESOINS
+// =====================================================================
+const modeButtons = () => Object.entries(MODES).map(([k, m]) => `<button type="button" class="opt ${cur.params.mode === k ? 'on' : ''}" data-act="mode" data-id="${k}" aria-pressed="${cur.params.mode === k}"><b>${esc(m.label)}</b><small>${esc(m.sub)}</small></button>`).join('');
+
+function applianceRows() {
+  const a = cur.appliances;
+  if (!a.length) return `<div class="empty"><b>Aucun équipement</b>Ajoutez les appareils électriques de la maison avec les raccourcis ci-dessus, ou créez une ligne vide.</div>`;
+  const inp = (i, k, extra = '') => `<input type="number" inputmode="decimal" min="0" step="any" data-path="appliances.${i}.${k}" value="${esc(a[i][k] ?? '')}" ${extra}>`;
+  return `<div class="tw"><table class="tbl stack"><thead><tr><th>Équipement</th><th class="num" style="width:78px">Qté</th><th class="num" style="width:104px">Puissance (W)</th><th class="num" style="width:96px" title="Multiplicateur du courant au démarrage (moteurs : 3 à 6)">Démarrage ×</th><th class="num" style="width:92px">H / jour</th><th class="num" style="width:92px">H / nuit</th><th class="num" style="width:112px">Énergie / jour</th><th style="width:44px"></th></tr></thead><tbody>
+  ${a.map((x, i) => `<tr data-i="${i}">
+    <td class="full nm" data-l="Équipement"><input type="text" data-path="appliances.${i}.name" value="${esc(x.name)}" placeholder="Nom de l'appareil" aria-label="Nom"></td>
+    <td data-l="Quantité">${inp(i, 'qty', 'aria-label="Quantité"')}</td>
+    <td data-l="Puissance (W)">${inp(i, 'watts', 'aria-label="Puissance en watts"')}</td>
+    <td data-l="Démarrage ×">${inp(i, 'surge', 'aria-label="Multiplicateur de démarrage"')}</td>
+    <td data-l="Heures de jour">${inp(i, 'hDay', 'max="24" aria-label="Heures par jour"')}</td>
+    <td data-l="Heures de nuit">${inp(i, 'hNight', 'max="24" aria-label="Heures par nuit"')}</td>
+    <td class="cell-wh" data-l="Énergie / jour"><span data-wh>${fmt(applianceWh(x))} Wh</span></td>
+    <td class="x"><button class="ibtn del" data-act="delappl" data-i="${i}" aria-label="Supprimer ${esc(x.name)}">${ICONS.trash}</button></td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+
+function needsKpis() {
+  const N = needs(cur);
+  return `<div class="kpis" style="margin:18px 0 0">
+    <div class="kpi"><div class="l">Puissance installée</div><div class="v">${fmt(N.pTot)}<small>W</small></div><div class="s">Simultanée estimée : ${fmt(N.pSim)} W</div></div>
+    <div class="kpi o"><div class="l">Énergie par jour</div><div class="v">${kwh(N.eTotal, 2)}<small>kWh</small></div><div class="s">${fmt(N.eTotal)} Wh</div></div>
+    <div class="kpi"><div class="l">Dont le jour</div><div class="v">${kwh(N.eDay, 2)}<small>kWh</small></div></div>
+    <div class="kpi n"><div class="l">Dont la nuit</div><div class="v">${kwh(N.eNight, 2)}<small>kWh</small></div><div class="s">Dimensionne les batteries</div></div></div>`;
+}
+
+function vBesoins() {
+  const c = cur.client;
+  const f = (k, l, type = 'text', ph = '') => `<div class="fld"><label for="c_${k}">${l}</label><input type="${type}" id="c_${k}" data-path="client.${k}" value="${esc(c[k])}" placeholder="${ph}" autocomplete="off"></div>`;
+  return `${topbar('Client & besoins', projectTitle(cur))}${stepper()}
+  <div class="grid g2">
+    <section class="card"><h2><span class="n">1</span>Client</h2>
+      <div class="fields">${f('name', 'Nom du client')}${f('phone', 'Téléphone', 'tel')}${f('email', 'E-mail', 'email')}${f('city', 'Ville')}
+      <div class="fld wide"><label for="c_address">Adresse / site de l'installation</label><input type="text" id="c_address" data-path="client.address" value="${esc(c.address)}"></div></div>
+    </section>
+    <section class="card"><h2><span class="n">2</span>Type d'installation</h2>
+      <div class="opts" id="modes">${modeButtons()}</div>
+      <p class="hint" id="modehint">${esc(MODES[cur.params.mode].desc)}</p>
+      <div class="fields" style="margin-top:14px">
+        <div class="fld"><label for="p_sun">Ensoleillement du site</label><div class="with-unit"><input type="number" id="p_sun" step="0.1" min="1" max="9" inputmode="decimal" data-path="params.sun" value="${esc(cur.params.sun)}"><span>h/jour</span></div><div class="help">Heures équivalentes de plein soleil (≈ kWh/m²/jour). 4 à 6 en Afrique de l'Ouest.</div></div>
+      </div>
+    </section>
+  </div>
+  <section class="card"><h2><span class="n">3</span>Équipements du client <span class="sub">Nombre, puissance et heures d'utilisation</span></h2>
+    <div class="lbl">Ajouter un équipement courant</div>
+    <div class="chips" id="presets">${PRESETS.map((p, i) => `<button type="button" class="chip" data-act="preset" data-i="${i}">+ ${esc(p[0])}</button>`).join('')}<button type="button" class="chip on" data-act="blankappl">+ Ligne vide</button></div>
+    <div id="appl" style="margin-top:16px">${applianceRows()}</div>
+    <div id="nk">${needsKpis()}</div>
+    <p class="hint">« Démarrage × » : appel de courant à la mise en marche (réfrigérateur, pompe, climatiseur ≈ 3). Il sert à choisir un onduleur assez puissant.</p>
+  </section>
+  <div class="actions end"><button class="btn primary" data-act="goto" data-id="dimension">Lancer le dimensionnement ${ICONS.arrow}</button></div>`;
+}
+
+// =====================================================================
+// 2. DIMENSIONNEMENT
+// =====================================================================
+const alertHTML = (a) => `<div class="al ${a.lvl}">${ICONS[a.lvl]}<span>${esc(a.msg)}</span></div>`;
+
+function selectHTML(cat, sel, label) {
+  const items = store.catalog.filter((i) => i.cat === cat).sort(CATS[cat].sort);
+  const opt = (i) => `<option value="${i.id}" ${sel === i.id ? 'selected' : ''}>${esc(i.name)} — ${esc(fmt(i.price))} ${esc(cur$())}</option>`;
+  return `<select data-path="sel.${cat === 'panel' ? 'panel' : cat === 'inverter' ? 'inverter' : cat === 'battery' ? 'battery' : 'box'}" aria-label="${esc(label)}" style="max-width:100%"><option value="auto" ${sel === 'auto' ? 'selected' : ''}>Automatique — le moins cher compatible</option>${items.map(opt).join('')}</select>`;
+}
+
+function pickHTML(title, cat, selKey, content) {
+  const auto = content && content.auto;
+  return `<div class="pick"><div class="hd"><b>${esc(title)}</b>${content ? `<span class="tag ${auto ? '' : 'o'}">${auto ? 'Auto' : 'Choix manuel'}</span>` : ''}</div>
+    ${selectHTML(cat, cur.sel[selKey], title)}
+    ${content ? content.html : `<p class="detail" style="margin-top:10px">Aucune proposition possible avec le catalogue actuel.</p>`}</div>`;
+}
+
+function resultsHTML() {
+  R = size(cur, store.catalog);
+  const N = R.N;
+  if (!R.ready) {
+    return `<div class="card empty"><b>Pas encore d'équipements</b>Saisissez les appareils du client pour obtenir le dimensionnement.<div style="margin-top:16px"><button class="btn primary" data-act="goto" data-id="besoins">${ICONS.back} Retour aux besoins</button></div></div>`;
+  }
+  const lines = buildLines(R);
+  const equip = lines.reduce((s, l) => s + l.qty * l.price, 0);
+  const kpi = `<div class="kpis">
+    <div class="kpi"><div class="l">Consommation</div><div class="v">${kwh(N.eTotal, 1)}<small>kWh/j</small></div><div class="s">Jour ${kwh(N.eDay)} · nuit ${kwh(N.eNight)}</div></div>
+    <div class="kpi o"><div class="l">Champ photovoltaïque requis</div><div class="v">${fmt(R.pvReq / 1000, 2)}<small>kWc</small></div><div class="s">${R.pan ? `${R.pan.total} panneaux = ${fmt(R.pan.kwc, 2)} kWc` : ''}</div></div>
+    <div class="kpi n"><div class="l">Onduleur requis</div><div class="v">${fmtW(N.pInvReq).replace(' ', '<small> ') + '</small>'}</div><div class="s">Pic simultané ${fmt(N.pSim)} W</div></div>
+    <div class="kpi"><div class="l">Stockage à prévoir</div><div class="v">${R.hasBat ? kwh(R.eStore, 1) : '—'}<small>${R.hasBat ? 'kWh utiles' : ''}</small></div><div class="s">${R.hasBat ? (R.bat ? `${fmt(R.bat.capKwh, 1)} kWh installés · ${R.vsys} V` : `Système ${R.vsys} V`) : 'Sans batterie'}</div></div></div>`;
+
+  const panC = R.pan && {
+    auto: R.pan.auto,
+    html: `<div class="big">${R.pan.total} × ${esc(R.pan.item.name)} <small>= ${fmt(R.pan.kwc, 2)} kWc</small></div>
+      <div class="detail">${R.pan.cfg.ok ? `${R.pan.cfg.Ns} en série × ${R.pan.cfg.Nstr} string${R.pan.cfg.Nstr > 1 ? 's' : ''}${R.inv && R.inv.n > 1 ? ` par onduleur (${R.inv.n} onduleurs)` : ''}` : 'Configuration impossible'} · besoin ${fmt(R.pvReq)} Wc · ${M(R.pan.cost)}</div>`,
+  };
+  const invC = R.inv && {
+    auto: R.inv.auto,
+    html: `<div class="big">${R.inv.n} × ${esc(R.inv.item.name)} <small>= ${fmtW(num(R.inv.item.power) * R.inv.n)}</small></div>
+      <div class="detail">${esc(R.inv.item.type)}${num(R.inv.item.batV) ? ` · batterie ${R.inv.item.batV} V` : ''} · besoin ${fmtW(N.pInvReq)} · ${M(R.inv.n * num(R.inv.item.price))}</div>`,
+  };
+  const batC = R.hasBat && R.bat && {
+    auto: R.bat.auto,
+    html: `<div class="big">${R.bat.total} × ${esc(R.bat.item.name)} <small>= ${fmt(R.bat.capKwh, 1)} kWh</small></div>
+      <div class="detail">${R.bat.series} en série × ${R.bat.parallel} en parallèle · système ${R.vsys} V · ${M(R.bat.cost)}</div>`,
+  };
+  const boxC = R.box && {
+    auto: R.box.auto,
+    html: `<div class="big">${R.box.qty} × ${esc(R.box.item.name)}</div>
+      <div class="detail">${R.strings} string${R.strings > 1 ? 's' : ''} à protéger · ${num(R.box.item.strings)} string${num(R.box.item.strings) > 1 ? 's' : ''} par coffret · ${M(R.box.cost)}</div>`,
+  };
+
+  const maxE = Math.max(N.eTotal / 1000, R.prodDay, 0.001);
+  const bars = `<div class="bars">
+    <div class="bar"><div class="top"><span>Consommation du client</span><b>${fmt(N.eTotal / 1000, 1)} kWh/j</b></div><div class="track"><div class="fill o" style="width:${Math.min(100, ((N.eTotal / 1000) / maxE) * 100)}%"></div></div></div>
+    <div class="bar"><div class="top"><span>Production solaire estimée</span><b>${fmt(R.prodDay, 1)} kWh/j</b></div><div class="track"><div class="fill" style="width:${Math.min(100, (R.prodDay / maxE) * 100)}%"></div></div></div>
+    <div class="hint">Production = puissance crête × ${fmt(R.sun, 1)} h de soleil × rendement ${fmt(R.pr * 100)} %.</div></div>`;
+
+  const recap = `<div class="tw"><table class="tbl" style="min-width:520px"><thead><tr><th>Équipement</th><th class="num">Qté</th><th class="num">Prix unitaire</th><th class="num">Total</th></tr></thead><tbody>
+    ${lines.map((l) => `<tr><td>${esc(l.name)}</td><td class="num">${fmt(l.qty)} <span class="muted">${esc(l.unit)}</span></td><td class="num muted">${M(l.price)}</td><td class="num strong">${M(l.qty * l.price)}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td colspan="3">Total matériel estimé</td><td class="num">${M(equip)}</td></tr></tfoot></table></div>`;
+
+  return `${kpi}
+  <section class="card"><h2>Équipements retenus <span class="sub">Laissez « Automatique » ou imposez un modèle du catalogue</span></h2>
+    ${pickHTML('Onduleur', 'inverter', 'inverter', invC)}
+    ${pickHTML('Panneaux solaires', 'panel', 'panel', panC)}
+    ${R.hasBat ? pickHTML('Batteries', 'battery', 'battery', batC) : ''}
+    ${pickHTML('Coffrets DC (strings)', 'box', 'box', boxC)}
+  </section>
+  <div class="grid g2">
+    <section class="card"><h2>Contrôles de cohérence</h2><div class="alerts">${R.alerts.map(alertHTML).join('')}</div></section>
+    <section class="card"><h2>Production et besoin</h2>${bars}</section>
+  </div>
+  <section class="card"><h2>Matériel et coût estimé <span class="sub">Prix du catalogue</span></h2>${recap}
+    <div class="actions end"><button class="btn primary" data-act="mkquote">Établir le devis ${ICONS.arrow}</button></div></section>`;
+}
+
+function vDimension() {
+  const P = cur.params;
+  const nf = (k, l, unit, o = {}) => `<div class="fld"><label for="h_${k}">${l}</label><div class="with-unit"><input type="number" id="h_${k}" inputmode="decimal" step="${o.step || 'any'}" min="${o.min ?? 0}" ${o.max ? `max="${o.max}"` : ''} data-path="params.${k}" value="${esc(P[k])}" ${o.dis ? 'disabled' : ''}><span>${unit}</span></div>${o.help ? `<div class="help">${o.help}</div>` : ''}</div>`;
+  return `${topbar('Dimensionnement', projectTitle(cur) + ' · ' + modeLabel(P.mode))}${stepper()}
+  <div class="grid split">
+    <section class="card"><h2>Hypothèses de calcul</h2>
+      <div class="fields">
+        ${nf('sun', 'Ensoleillement', 'h/j', { step: 0.1, min: 1, max: 9 })}
+        ${nf('pr', 'Rendement global', '%', { min: 30, max: 100, help: 'Pertes câbles, température, poussière' })}
+        ${nf('simult', 'Simultanéité', '%', { min: 10, max: 100, help: "Part des appareils qui tournent en même temps" })}
+        ${nf('marginInv', 'Marge onduleur', '%', { min: 0, max: 100 })}
+        ${nf('autonomy', "Jours d'autonomie", 'j', { step: 0.5, min: 1, max: 5, help: 'Batteries : nuit + jours supplémentaires' })}
+        ${nf('coverage', 'Couverture solaire', '%', { min: 10, max: 150, help: 'Site isolé : toujours 100 %' })}
+        ${nf('etaBat', 'Rendement batterie', '%', { min: 30, max: 100 })}
+        ${nf('etaInv', 'Rendement onduleur', '%', { min: 30, max: 100 })}
+        <div class="fld"><label for="h_vsys">Tension du système</label><select id="h_vsys" data-path="params.vsys">${['auto', '12', '24', '48'].map((v) => `<option value="${v}" ${String(P.vsys) === v ? 'selected' : ''}>${v === 'auto' ? 'Automatique' : v + ' V'}</option>`).join('')}</select></div>
+        ${nf('kVoc', 'Correction Voc à froid', '×', { step: 0.01, min: 1, max: 1.4, help: 'Marge de sécurité sur la tension des strings' })}
+      </div>
+      <p class="hint" style="margin-top:14px">Le dimensionnement se met à jour dès que vous modifiez une valeur.</p>
+    </section>
+    <div id="res">${resultsHTML()}</div>
+  </div>`;
+}
+
+let resTimer = null;
+function refreshResults() {
+  clearTimeout(resTimer);
+  resTimer = setTimeout(() => {
+    const res = $('#res');
+    if (!res) return;
+    const a = document.activeElement;
+    const key = a && res.contains(a) ? a.dataset.path : null;
+    res.innerHTML = resultsHTML();
+    if (key) $(`[data-path="${key}"]`, res)?.focus();
+  }, 60);
+}
+
+// =====================================================================
+// 3. DEVIS
+// =====================================================================
+function ensureNumber() {
+  const q = cur.quote;
+  if (q.number) return;
+  const s = store.settings;
+  s.quoteCounter = (num(s.quoteCounter) || 0) + 1;
+  persist.settings();
+  q.number = `${s.quotePrefix || 'DV'}-${new Date().getFullYear()}-${String(s.quoteCounter).padStart(4, '0')}`;
+  touch();
+}
+
+function regenLines() {
+  R = size(cur, store.catalog);
+  if (!R.ready) { toast("Ajoutez d'abord des équipements pour générer le devis.", true); return false; }
+  cur.quote.lines = [...buildLines(R), ...cur.quote.lines.filter((l) => l.manual)];
+  touch();
+  return true;
+}
+
+function lineRows() {
+  const L = cur.quote.lines;
+  if (!L.length) return `<div class="empty"><b>Le devis est vide</b>Générez les lignes depuis le dimensionnement ou ajoutez-en depuis le catalogue.</div>`;
+  const inp = (i, k, type = 'number', extra = '') => `<input type="${type}" ${type === 'number' ? 'inputmode="decimal" min="0" step="any"' : ''} data-path="quote.lines.${i}.${k}" value="${esc(L[i][k] ?? '')}" ${extra}>`;
+  return `<div class="tw"><table class="tbl stack"><thead><tr><th>Désignation</th><th class="num" style="width:84px">Qté</th><th style="width:84px">Unité</th><th class="num" style="width:130px">Prix unitaire</th><th class="num" style="width:130px">Total</th><th style="width:44px"></th></tr></thead><tbody>
+  ${L.map((l, i) => `<tr><td class="full nm" data-l="Désignation">${inp(i, 'name', 'text', 'aria-label="Désignation"')}</td>
+    <td data-l="Quantité">${inp(i, 'qty', 'number', 'aria-label="Quantité"')}</td><td data-l="Unité">${inp(i, 'unit', 'text', 'aria-label="Unité"')}</td>
+    <td data-l="Prix unitaire">${inp(i, 'price', 'number', 'aria-label="Prix unitaire"')}</td>
+    <td class="cell-wh" data-l="Total"><span data-lt>${M(num(l.qty) * num(l.price))}</span></td>
+    <td class="x"><button class="ibtn del" data-act="delline" data-i="${i}" aria-label="Supprimer la ligne">${ICONS.trash}</button></td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+
+function totalsBox() {
+  const q = cur.quote, T = totals(q);
+  const has = num(q.tva) > 0;
+  return `<div class="totbox">
+    <div><span>Sous-total équipements</span><b>${M(T.sub)}</b></div>
+    ${T.discount > 0 ? `<div><span>Remise</span><b>− ${M(T.discount)}</b></div>` : ''}
+    <div><span>Installation et main d'œuvre</span><b>${M(T.labor)}</b></div>
+    ${T.transport > 0 ? `<div><span>Transport</span><b>${M(T.transport)}</b></div>` : ''}
+    ${has ? `<div><span>Total HT</span><b>${M(T.ht)}</b></div><div><span>TVA ${fmt(q.tva, 2)} %</span><b>${M(T.tva)}</b></div>` : ''}
+    <div class="grand"><span>${has ? 'Total TTC' : 'Total'}</span><span>${M(T.ttc)}</span></div></div>`;
+}
+
+function refreshQuote(path) {
+  const q = cur.quote;
+  const m = /^quote\.lines\.(\d+)\./.exec(path || '');
+  if (m) {
+    const row = $$('tbody tr', $('#qlines'))[+m[1]];
+    const l = q.lines[+m[1]];
+    if (row && l) $('[data-lt]', row).textContent = M(num(l.qty) * num(l.price));
+  }
+  $('#qtot').innerHTML = totalsBox();
+  $('#paper').innerHTML = quoteBody(cur, store.settings, R);
+}
+
+function vDevis() {
+  ensureNumber();
+  R = size(cur, store.catalog);
+  const q = cur.quote;
+  if (!q.lines.length && R.ready) { q.lines = buildLines(R); touch(); }
+  const f = (id, l, path, type, o = '') => `<div class="fld"><label for="${id}">${l}</label><input type="${type}" id="${id}" data-path="${path}" value="${esc(getPath(cur, path))}" ${o}></div>`;
+  const nu = (id, l, path, unit, o = '') => `<div class="fld"><label for="${id}">${l}</label><div class="with-unit"><input type="number" id="${id}" inputmode="decimal" step="any" min="0" data-path="${path}" value="${esc(getPath(cur, path))}" ${o}><span>${unit}</span></div></div>`;
+  const grouped = CAT_ORDER.map((c) => {
+    const its = store.catalog.filter((i) => i.cat === c).sort(CATS[c].sort);
+    return its.length ? `<optgroup label="${esc(CATS[c].label)}">${its.map((i) => `<option value="${i.id}">${esc(i.name)} — ${esc(fmt(i.price))} ${esc(cur$())}</option>`).join('')}</optgroup>` : '';
+  }).join('');
+  return `${topbar('Devis', projectTitle(cur), `<button class="btn primary" data-act="dlquote">${ICONS.down} Télécharger le devis</button>`)}${stepper()}
+  <div class="grid split" style="grid-template-columns:minmax(0,1fr)">
+  <section class="card"><h2>Informations du devis</h2>
+    <div class="fields" style="grid-template-columns:repeat(4,minmax(0,1fr))" id="qinfo">
+      ${f('q_num', 'N° de devis', 'quote.number', 'text')}${f('q_date', 'Date', 'quote.date', 'date')}
+      ${nu('q_val', 'Validité', 'quote.validityDays', 'jours')}${nu('q_tva', 'TVA', 'quote.tva', '%')}
+    </div></section>
+  <section class="card"><h2>Lignes du devis <span class="sub">Quantités et prix modifiables</span></h2>
+    <div id="qlines">${lineRows()}</div>
+    <div class="actions" style="margin-top:16px">
+      <select id="addsel" aria-label="Ajouter un équipement du catalogue" style="max-width:420px"><option value="">Ajouter depuis le catalogue…</option>${grouped}</select>
+      <button class="btn ghost" data-act="addcat">${ICONS.plus} Ajouter</button>
+      <button class="btn ghost" data-act="addfree">${ICONS.plus} Ligne libre</button>
+      <button class="btn ghost" data-act="regen" style="margin-left:auto">${ICONS.refresh} Régénérer depuis le dimensionnement</button>
+    </div>
+    <div class="sub-h">Remise, main d'œuvre et transport</div>
+    <div class="fields" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+      ${nu('q_disc', 'Remise sur le matériel', 'quote.discountPct', '%')}
+      <div class="fld"><label for="q_lm">Installation / main d'œuvre</label><select id="q_lm" data-path="quote.laborMode"><option value="pct" ${q.laborMode === 'pct' ? 'selected' : ''}>% du matériel</option><option value="fixed" ${q.laborMode === 'fixed' ? 'selected' : ''}>Montant fixe</option></select></div>
+      ${nu('q_lv', q.laborMode === 'fixed' ? 'Montant' : 'Pourcentage', 'quote.laborValue', q.laborMode === 'fixed' ? esc(cur$()) : '%')}
+      ${nu('q_tr', 'Transport / livraison', 'quote.transport', esc(cur$()))}
+    </div>
+    <div id="qtot" style="margin-top:20px">${totalsBox()}</div>
+    <p class="hint">Les lignes générées reprennent les prix du catalogue à la date de génération. Régénérez après une mise à jour des tarifs (vos lignes ajoutées à la main sont conservées).</p>
+  </section>
+  <section class="card"><h2>Conditions</h2><div class="fields">
+    <div class="fld"><label for="q_pay">Conditions de paiement</label><textarea id="q_pay" data-path="quote.payTerms">${esc(q.payTerms)}</textarea></div>
+    <div class="fld"><label for="q_notes">Remarques et garanties</label><textarea id="q_notes" data-path="quote.notes">${esc(q.notes)}</textarea></div></div></section>
+  <div><div class="sub-h" style="margin-top:6px">Aperçu du devis</div><div class="sheet-wrap"><div class="paper" id="paper">${quoteBody(cur, store.settings, R)}</div></div>
+    <div class="actions end" style="margin-top:8px"><button class="btn primary" data-act="dlquote">${ICONS.down} Télécharger le devis</button></div>
+    <p class="hint" style="text-align:right">Le fichier téléchargé s'ouvre dans le navigateur : cliquez sur « Imprimer / Enregistrer en PDF ».</p>
+    <p class="hint" style="text-align:right">Le téléchargement ne démarre pas ? <button class="btn ghost sm" data-act="copyquote">Copier le code du devis</button></p></div>
+  </div>`;
+}
+
+async function download(filename, data) {
+  if (store.dl) {
+    try {
+      await store.dl.save({ filename, data });
+      toast('Fichier prêt : ' + filename);
+    } catch (e) {
+      if (e && e.code === 'declined') return;
+      openCopyModal(filename, data);
+    }
+    return;
+  }
+  // Hors plateforme (site hébergé ou fichier local) : téléchargement classique par le navigateur
+  try {
+    const type = filename.endsWith('.json') ? 'application/json' : 'text/html';
+    const url = URL.createObjectURL(new Blob([data], { type: type + ';charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast('Téléchargement lancé : ' + filename + ' (s\'il ne démarre pas, utilisez « Copier le code »)');
+  } catch (e) {
+    openCopyModal(filename, data);
+  }
+}
+
+// Solution de secours universelle : copier le contenu et l'enregistrer soi-même
+function openCopyModal(filename, data) {
+  const ov = openModal({
+    title: 'Enregistrer le fichier manuellement', hideCancel: false, cancelLabel: 'Fermer',
+    body: `<ol style="margin:0 0 12px;padding-left:20px;line-height:1.7">
+      <li>Cliquez sur <b>Copier le code</b>.</li>
+      <li>Ouvrez le Bloc-notes (ou tout éditeur de texte) et collez.</li>
+      <li>Enregistrez sous le nom <b>${esc(filename)}</b> (type « Tous les fichiers »).</li>
+      ${filename.endsWith('.html') ? '<li>Ouvrez le fichier, puis cliquez sur « Imprimer / Enregistrer en PDF ».</li>' : ''}</ol>
+      <div class="actions" style="margin-bottom:10px"><button type="button" class="btn primary" data-copy>Copier le code</button><button type="button" class="btn ghost" data-retry>Réessayer le téléchargement</button></div>
+      <textarea readonly rows="6" style="font-family:monospace;font-size:11px" aria-label="Contenu du fichier">${esc(data)}</textarea>`,
+  });
+  const ta = $('textarea', ov);
+  $('[data-copy]', ov).addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(data); toast('Code copié : collez-le dans un éditeur de texte'); }
+    catch { ta.focus(); ta.select(); toast('Sélection faite : appuyez sur Ctrl+C', false); }
+  });
+  $('[data-retry]', ov).addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = 'data:' + (filename.endsWith('.json') ? 'application/json' : 'text/html') + ';charset=utf-8,' + encodeURIComponent(data);
+    a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  });
+}
+
+// =====================================================================
+// CATALOGUE
+// =====================================================================
+function catalogTable() {
+  const cat = CATS[catTab];
+  const q = catQuery.trim().toLowerCase();
+  const items = store.catalog.filter((i) => i.cat === catTab && (!q || (i.name || '').toLowerCase().includes(q))).sort(cat.sort);
+  if (!items.length) {
+    return `<div class="empty"><b>${q ? 'Aucun résultat' : `Aucun élément dans « ${esc(cat.label)} »`}</b>${q ? 'Essayez un autre mot.' : `Ajoutez vos ${esc(cat.plural)} avec leur prix pour les retrouver dans le dimensionnement et les devis.`}<div style="margin-top:16px"><button class="btn primary" data-act="addcatitem">${ICONS.plus} Ajouter ${esc(cat.singular.toLowerCase())}</button></div></div>`;
+  }
+  const head = ['Désignation', ...cat.cols.map((c) => c.h), 'Prix unitaire', ''];
+  const addBtn = `<div class="actions" style="margin-top:14px"><button class="btn blue" data-act="addcatitem">${ICONS.plus} Ajouter ${esc(cat.singular.toLowerCase())}</button></div>`;
+  return `<div class="tw"><table class="tbl" style="min-width:680px"><thead><tr>${head.map((h, i) => `<th class="${i === head.length - 2 ? 'num' : ''}">${esc(h)}</th>`).join('')}</tr></thead><tbody>
+    ${items.map((it) => `<tr data-id="${it.id}"><td class="strong">${esc(it.name)}${it.sample ? ' <span class="tag o">Exemple</span>' : ''}</td>
+      ${cat.cols.map((c) => `<td class="${c.cls || ''}">${esc(c.v(it, cur$()))}</td>`).join('')}
+      <td class="num" style="width:170px"><div class="with-unit"><input type="number" inputmode="decimal" min="0" step="any" data-price="${it.id}" value="${esc(it.price ?? '')}" aria-label="Prix de ${esc(it.name)}"><span>${esc(cur$())}</span></div></td>
+      <td style="white-space:nowrap;width:96px"><button class="ibtn" data-act="editcat" data-id="${it.id}" aria-label="Modifier ${esc(it.name)}">${ICONS.edit}</button><button class="ibtn del" data-act="delcat" data-id="${it.id}" aria-label="Supprimer ${esc(it.name)}">${ICONS.trash}</button></td></tr>`).join('')}
+    </tbody></table></div>${addBtn}`;
+}
+
+function vCatalogue() {
+  const hasSample = store.catalog.some((i) => i.sample);
+  const tabs = CAT_ORDER.map((c) => `<button class="chip ${catTab === c ? 'on' : ''}" data-act="cattab" data-id="${c}">${esc(CATS[c].label)} <span class="ct">${store.catalog.filter((i) => i.cat === c).length}</span></button>`).join('');
+  return `${topbar('Catalogue de prix', 'Vos tarifs : panneaux par puissance, onduleurs, batteries, coffrets et autres équipements.', `<button class="btn primary" data-act="addcatitem">${ICONS.plus} Ajouter</button>`)}
+  ${hasSample ? `<div class="banner warn"><div class="grow"><b>Prix d'exemple.</b> Le catalogue contient des modèles et des prix fictifs pour tester l'application. Modifiez les prix directement dans le tableau, ou supprimez les exemples pour saisir les vôtres.</div><button class="btn ghost sm" data-act="clearsamples">Supprimer les exemples</button></div>` : ''}
+  <section class="card"><div class="actions" style="margin-bottom:16px"><div class="chips" style="margin:0;flex:1">${tabs}</div>
+    <input type="text" id="catq" placeholder="Rechercher…" value="${esc(catQuery)}" aria-label="Rechercher dans le catalogue" style="width:210px"></div>
+    <div id="cattbl">${catalogTable()}</div></section>`;
+}
+
+function openItemModal(id) {
+  const existing = id ? store.catalog.find((i) => i.id === id) : null;
+  let cat = existing ? existing.cat : catTab;
+  const defaults = (c) => (c === 'other' ? { auto: 'none', ratio: 1, unit: 'pièce', sub: 'Accessoire' } : c === 'inverter' ? { type: 'Hybride' } : {});
+  const fieldsFor = (c, vals) => `<div class="fields">${CATS[c].fields.map((f) => fieldHTML(f, vals[f.k], cur$())).join('')}</div>`;
+  const picker = existing ? '' : `<div class="fld" style="margin-bottom:14px"><label for="f_cat">Type d'équipement</label><select id="f_cat" name="_cat">${CAT_ORDER.map((c) => `<option value="${c}" ${c === cat ? 'selected' : ''}>${esc(CATS[c].singular)}</option>`).join('')}</select></div>`;
+  const ov = openModal({
+    title: existing ? `Modifier : ${existing.name}` : 'Ajouter au catalogue',
+    body: `${picker}<div id="catfields">${fieldsFor(cat, existing || defaults(cat))}</div>`,
+    onSave: (form, setErr) => {
+      const def = CATS[cat];
+      const o = readForm(form, def.fields);
+      for (const f of def.fields) if (f.req && (o[f.k] === '' || o[f.k] == null)) { setErr(`Renseignez « ${f.l} ».`); form.elements[f.k]?.focus(); return false; }
+      if (cat === 'battery' && !num(o.dod)) o.dod = /Lithium/i.test(o.tech) ? 90 : 50;
+      if (cat === 'other') { o.unit = o.unit || 'pièce'; if (!num(o.ratio)) o.ratio = 1; }
+      if (existing) { Object.assign(existing, o); delete existing.sample; persist.item(existing.id); toast('Équipement mis à jour'); }
+      else { const it = { id: uid(), cat, ...o }; store.catalog.push(it); persist.item(it.id); catTab = cat; toast('Équipement ajouté au catalogue'); }
+      route();
+    },
+  });
+  $('#f_cat', ov)?.addEventListener('change', (e) => {
+    cat = e.target.value;
+    $('#catfields', ov).innerHTML = fieldsFor(cat, defaults(cat));
+  });
+}
+
+// =====================================================================
+// PARAMÈTRES
+// =====================================================================
+function vParametres() {
+  const s = store.settings, co = s.company;
+  const t = (id, l, path, type = 'text', o = '') => `<div class="fld"><label for="${id}">${l}</label><input type="${type}" id="${id}" data-s="${path}" value="${esc(getPath(s, path))}" ${o}></div>`;
+  return `${topbar('Paramètres', "Votre entreprise, vos devis et la sauvegarde de vos données.")}
+  <section class="card"><h2>Votre entreprise <span class="sub">Apparaît sur les devis</span></h2><div class="fields">
+    ${t('s_name', "Nom de l'entreprise", 'company.name')}${t('s_phone', 'Téléphone', 'company.phone', 'tel')}${t('s_mail', 'E-mail', 'company.email', 'email')}${t('s_tax', 'N° d\'identification (RCCM, NIF…)', 'company.taxId')}
+    <div class="fld wide"><label for="s_addr">Adresse</label><input type="text" id="s_addr" data-s="company.address" value="${esc(co.address)}"></div>
+    <div class="fld wide"><span class="lbl">Logo</span><div class="actions" id="logoarea">${logoArea()}</div><div class="help">Image réduite automatiquement. Format conseillé : horizontal, fond transparent ou blanc.</div></div>
+  </div></section>
+  <section class="card"><h2>Devis</h2><div class="fields" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+    ${t('s_cur', 'Devise', 'currency', 'text', 'maxlength="8"')}${t('s_pre', 'Préfixe du numéro', 'quotePrefix', 'text', 'maxlength="8"')}
+    <div class="fld"><label for="s_cnt">Dernier numéro utilisé</label><input type="number" id="s_cnt" min="0" data-s="quoteCounter" data-num value="${esc(s.quoteCounter)}"></div>
+    <div class="fld"><label for="s_val">Validité (jours)</label><input type="number" id="s_val" min="0" data-s="validityDays" data-num value="${esc(s.validityDays)}"></div>
+    <div class="fld"><label for="s_tva">TVA par défaut (%)</label><input type="number" id="s_tva" min="0" step="any" data-s="tva" data-num value="${esc(s.tva)}"></div>
+    <div class="fld"><label for="s_lab">Main d'œuvre par défaut (% du matériel)</label><input type="number" id="s_lab" min="0" step="any" data-s="laborPct" data-num value="${esc(s.laborPct)}"></div>
+    </div>
+    <div class="fields" style="margin-top:14px">
+    <div class="fld"><label for="s_pay">Conditions de paiement par défaut</label><textarea id="s_pay" data-s="payTerms">${esc(s.payTerms)}</textarea></div>
+    <div class="fld"><label for="s_notes">Remarques par défaut</label><textarea id="s_notes" data-s="notes">${esc(s.notes)}</textarea></div></div>
+    <p class="hint">Ces valeurs s'appliquent aux nouveaux projets. Les devis existants ne changent pas.</p></section>
+  <section class="card"><h2>Sauvegarde</h2>
+    <p style="margin-bottom:14px">${store.mode === 'db' ? "Vos données (catalogue, projets, devis) sont enregistrées dans votre compte et retrouvées sur tous vos appareils." : "Vos données sont enregistrées dans ce navigateur uniquement. Faites régulièrement une sauvegarde."}</p>
+    <div class="actions"><button class="btn ghost" data-act="export">${ICONS.down} Exporter une sauvegarde</button>
+    <label class="btn ghost" style="cursor:pointer">${ICONS.up} Importer une sauvegarde<input type="file" id="impfile" accept=".json,application/json" hidden></label></div>
+    <p class="hint" style="margin-top:12px">Le téléchargement ne démarre pas ? <button class="btn ghost sm" data-act="copyexport">Copier le code de la sauvegarde</button></p>
+    <p class="hint">L'import fusionne les données : les éléments de même identifiant sont remplacés, les autres sont conservés.</p></section>`;
+}
+const logoArea = () => {
+  const l = store.settings.company.logo;
+  return `${l ? `<img class="logo-prev" src="${esc(l)}" alt="Logo">` : '<span class="muted" style="color:var(--muted)">Aucun logo</span>'}
+    <label class="btn ghost sm" style="cursor:pointer">${l ? 'Changer' : 'Choisir une image'}<input type="file" id="logofile" accept="image/png,image/jpeg,image/webp" hidden></label>
+    ${l ? '<button class="btn danger sm" data-act="rmlogo">Retirer</button>' : ''}`;
+};
+
+function resizeLogo(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      const k = Math.min(1, 280 / img.width, 120 / img.height);
+      const c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(img.width * k));
+      c.height = Math.max(1, Math.round(img.height * k));
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      let out = c.toDataURL('image/png');
+      if (out.length > 90000) { g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); out = c.toDataURL('image/jpeg', 0.85); }
+      resolve(out);
+    };
+    img.onerror = () => reject(new Error('Image illisible'));
+    img.src = url;
+  });
+}
+
+// =====================================================================
+// Événements
+// =====================================================================
+const VIEWS = {
+  projets: { render: vProjets },
+  besoins: { render: vBesoins },
+  dimension: { render: vDimension },
+  devis: { render: vDevis },
+  catalogue: { render: vCatalogue },
+  parametres: { render: vParametres },
+};
+
+function updateWh(i) {
+  const row = $(`#appl tbody tr[data-i="${i}"]`);
+  if (row) $('[data-wh]', row).textContent = fmt(applianceWh(cur.appliances[i])) + ' Wh';
+  $('#nk').innerHTML = needsKpis();
+}
+
+main.addEventListener('input', (e) => {
+  const t = e.target;
+  if (t.dataset.path && cur) {
+    let v;
+    if (t.type === 'number') v = t.value === '' ? '' : num(t.value);
+    else if (t.type === 'checkbox') v = t.checked;
+    else v = t.value;
+    const path = t.dataset.path;
+    if (path.startsWith('sel.') || path === 'params.vsys') { /* garder tel quel */ }
+    setPath(cur, path, v);
+    touch();
+    if (view === 'besoins' && path.startsWith('appliances.')) updateWh(+path.split('.')[1]);
+    if (view === 'dimension') refreshResults();
+    if (view === 'devis') {
+      if (path === 'quote.laborMode') { route(); return; }
+      refreshQuote(path);
+    }
+    if (view === 'besoins' && path === 'client.name') $('.topbar p').textContent = projectTitle(cur);
+  } else if (t.dataset.s) {
+    const v = t.type === 'number' || t.dataset.num ? num(t.value) : t.value;
+    setPath(store.settings, t.dataset.s, v);
+    persist.settings();
+    if (t.dataset.s === 'currency') renderNav();
+  } else if (t.dataset.price) {
+    const it = store.catalog.find((i) => i.id === t.dataset.price);
+    if (it) {
+      it.price = t.value === '' ? '' : num(t.value);
+      delete it.sample;
+      persist.item(it.id);
+      const row = t.closest('tr');
+      row?.querySelector('.tag.o')?.remove();
+    }
+  } else if (t.id === 'catq') {
+    catQuery = t.value;
+    $('#cattbl').innerHTML = catalogTable();
+  }
+});
+
+main.addEventListener('change', async (e) => {
+  const t = e.target;
+  if (t.id === 'logofile' && t.files[0]) {
+    try {
+      store.settings.company.logo = await resizeLogo(t.files[0]);
+      persist.settings();
+      $('#logoarea').innerHTML = logoArea();
+    } catch (err) { toast(err.message, true); }
+  } else if (t.id === 'impfile' && t.files[0]) {
+    try {
+      const r = importAll(await t.files[0].text());
+      toast(`Import terminé : ${r.items} équipements, ${r.projects} projets`);
+      cur = null;
+      route();
+    } catch (err) { toast("Import impossible : " + (err.message || 'fichier invalide'), true); }
+    t.value = '';
+  }
+});
+
+main.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-act]');
+  if (!b) return;
+  const act = b.dataset.act, id = b.dataset.id, i = b.dataset.i != null ? +b.dataset.i : null;
+  switch (act) {
+    case 'newproj': {
+      cur = newProject(store.settings);
+      store.projects.push(cur);
+      touch();
+      go('besoins');
+      break;
+    }
+    case 'open': cur = store.projects.find((p) => p.id === id); go('besoins'); break;
+    case 'dup': {
+      const src = store.projects.find((p) => p.id === id);
+      const c = JSON.parse(JSON.stringify(src));
+      Object.assign(c, { id: uid(), createdAt: Date.now(), updatedAt: Date.now() });
+      delete c.sample;
+      c.client.name = (c.client.name || 'Projet') + ' (copie)';
+      c.quote.number = ''; c.quote.date = today();
+      store.projects.push(c);
+      persist.project(c.id);
+      toast('Projet dupliqué');
+      route();
+      break;
+    }
+    case 'delproj': {
+      const p = store.projects.find((x) => x.id === id);
+      openModal({
+        title: 'Supprimer ce projet ?', danger: true, saveLabel: 'Supprimer',
+        body: `<p>Le projet <b>${esc(projectTitle(p))}</b> et son devis seront définitivement supprimés.</p>`,
+        onSave: () => { store.projects = store.projects.filter((x) => x.id !== id); persist.project(id); if (cur && cur.id === id) cur = null; toast('Projet supprimé'); route(); },
+      });
+      break;
+    }
+    case 'goto': go(id); break;
+    case 'mode':
+      cur.params.mode = id;
+      $('#modes').innerHTML = modeButtons();
+      $('#modehint').textContent = MODES[id].desc;
+      touch();
+      break;
+    case 'preset': {
+      const [name, watts, surge, hDay, hNight] = PRESETS[i];
+      cur.appliances.push({ id: uid(), name, qty: 1, watts, surge, hDay, hNight });
+      touch();
+      $('#appl').innerHTML = applianceRows();
+      $('#nk').innerHTML = needsKpis();
+      $$('#appl tbody tr:last-child input')[1]?.focus();
+      break;
+    }
+    case 'blankappl':
+      cur.appliances.push({ id: uid(), name: '', qty: 1, watts: '', surge: 1, hDay: 0, hNight: 0 });
+      touch();
+      $('#appl').innerHTML = applianceRows();
+      $$('#appl tbody tr:last-child input')[0]?.focus();
+      break;
+    case 'delappl':
+      cur.appliances.splice(i, 1);
+      touch();
+      $('#appl').innerHTML = applianceRows();
+      $('#nk').innerHTML = needsKpis();
+      break;
+    case 'mkquote':
+      if (cur.quote.lines.some((l) => !l.manual) && cur.quote.lines.length) {
+        openModal({
+          title: 'Mettre à jour le devis ?', saveLabel: 'Régénérer', cancelLabel: 'Garder le devis actuel',
+          body: '<p>Un devis existe déjà pour ce projet. Régénérer remplace les lignes issues du dimensionnement (vos lignes ajoutées à la main sont conservées).</p>',
+          onSave: () => { regenLines(); go('devis'); },
+          });
+        const ov = $('.ov footer'); // bouton secondaire pour simplement ouvrir le devis
+        const open = document.createElement('button'); open.type = 'button'; open.className = 'btn ghost'; open.textContent = 'Ouvrir le devis';
+        open.onclick = () => { closeModal(); go('devis'); };
+        ov?.prepend(open);
+      } else { regenLines(); go('devis'); }
+      break;
+    case 'regen':
+      openModal({
+        title: 'Régénérer les lignes ?', saveLabel: 'Régénérer',
+        body: '<p>Les lignes issues du dimensionnement sont recalculées avec les prix actuels du catalogue. Vos lignes ajoutées à la main sont conservées.</p>',
+        onSave: () => { if (regenLines()) { toast('Devis mis à jour'); route(); } },
+      });
+      break;
+    case 'addcat': {
+      const sel = $('#addsel');
+      const it = store.catalog.find((x) => x.id === sel.value);
+      if (!it) { toast('Choisissez un équipement dans la liste.', true); break; }
+      cur.quote.lines.push({ id: uid(), cat: it.cat, itemId: it.id, name: it.name, qty: 1, unit: it.unit || 'pièce', price: num(it.price), manual: true });
+      touch(); $('#qlines').innerHTML = lineRows(); refreshQuote();
+      break;
+    }
+    case 'addfree':
+      cur.quote.lines.push({ id: uid(), cat: 'custom', name: '', qty: 1, unit: 'pièce', price: 0, manual: true });
+      touch(); $('#qlines').innerHTML = lineRows(); refreshQuote();
+      $$('#qlines tbody tr:last-child input')[0]?.focus();
+      break;
+    case 'delline':
+      cur.quote.lines.splice(i, 1);
+      touch(); $('#qlines').innerHTML = lineRows(); refreshQuote();
+      break;
+    case 'dlquote':
+      await download(`Devis-${(cur.quote.number || 'solaire').replace(/[^\w-]+/g, '_')}.html`, downloadHTML(cur, store.settings, R));
+      break;
+    case 'cattab': catTab = id; route(); break;
+    case 'addcatitem': openItemModal(); break;
+    case 'editcat': openItemModal(id); break;
+    case 'delcat': {
+      const it = store.catalog.find((x) => x.id === id);
+      openModal({
+        title: 'Supprimer cet équipement ?', danger: true, saveLabel: 'Supprimer',
+        body: `<p><b>${esc(it.name)}</b> sera retiré du catalogue. Les devis déjà établis ne changent pas.</p>`,
+        onSave: () => { store.catalog = store.catalog.filter((x) => x.id !== id); persist.item(id); toast('Équipement supprimé'); route(); },
+      });
+      break;
+    }
+    case 'clearsamples':
+      openModal({
+        title: 'Supprimer les exemples ?', danger: true, saveLabel: 'Supprimer les exemples',
+        body: "<p>Tous les modèles et prix d'exemple seront retirés du catalogue, ainsi que le projet d'exemple. Les éléments que vous avez créés ou modifiés sont conservés.</p>",
+        onSave: () => {
+          const gone = store.catalog.filter((i) => i.sample);
+          store.catalog = store.catalog.filter((i) => !i.sample);
+          gone.forEach((i) => persist.item(i.id));
+          const sp = store.projects.filter((p) => p.sample);
+          store.projects = store.projects.filter((p) => !p.sample);
+          sp.forEach((p) => { persist.project(p.id); if (cur && cur.id === p.id) cur = null; });
+          toast('Exemples supprimés');
+          route();
+        },
+      });
+      break;
+    case 'rmlogo': store.settings.company.logo = ''; persist.settings(); $('#logoarea').innerHTML = logoArea(); break;
+    case 'copyquote': openCopyModal(`Devis-${(cur.quote.number || 'solaire').replace(/[^\w-]+/g, '_')}.html`, downloadHTML(cur, store.settings, R)); break;
+    case 'copyexport': openCopyModal('solardevis-sauvegarde.json', exportAll()); break;
+    case 'export': await download('solardevis-sauvegarde.json', exportAll()); break;
+  }
+});
+
+// Appuyer sur Entrée dans un champ de ligne ne doit rien soumettre
+main.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.matches('input')) e.preventDefault(); });
+
+window.addEventListener('hashchange', route);
+
+// =====================================================================
+// Démarrage (l'état de navigation survit aux republications)
+// =====================================================================
+const css = document.createElement('style');
+css.textContent = PAPER_CSS;
+document.head.appendChild(css);
+
+async function boot(hot) {
+  await init();
+  if (hot && hot.pid) cur = store.projects.find((p) => p.id === hot.pid) || null;
+  route();
+}
+window.claude?.hot?.snapshot?.(() => ({ pid: cur?.id }));
+if (window.claude?.hot?.ready) window.claude.hot.ready(boot); else boot(window.claude?.hot?.data ?? {});
+
+</script>
+</body>
+</html>
