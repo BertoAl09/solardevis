@@ -1021,7 +1021,8 @@ html{background:#f2f6fb;-webkit-print-color-adjust:exact;print-color-adjust:exac
 
 const GROUPS = ['panel', 'inverter', 'battery', 'box', 'other', 'custom'];
 
-function quoteBody(p, s, R) {
+function quoteBody(p, s, R, opts = {}) {
+  const prices = opts.prices !== false;
   const cur = s.currency || '';
   const q = p.quote;
   const T = totals(q);
@@ -1035,14 +1036,14 @@ function quoteBody(p, s, R) {
   for (const g of GROUPS) {
     const ls = lines.filter((l) => (CATS[l.cat] ? l.cat : 'custom') === g);
     if (!ls.length) continue;
-    rows.push(`<tr class="grp"><td colspan="6">${esc(g === 'custom' ? 'Divers' : CATS[g].label)}</td></tr>`);
+    rows.push(`<tr class="grp"><td colspan="${prices ? 6 : 4}">${esc(g === 'custom' ? 'Divers' : CATS[g].label)}</td></tr>`);
     for (const l of ls) {
       n++;
-      rows.push(`<tr><td class="n">${n}</td><td>${esc(l.name)}</td><td class="r">${fmt(l.qty, 2)}</td><td>${esc(l.unit || 'pièce')}</td><td class="r">${M(num(l.price))}</td><td class="r t">${M(num(l.qty) * num(l.price))}</td></tr>`);
+      rows.push(`<tr><td class="n">${n}</td><td>${esc(l.name)}</td><td class="r">${fmt(l.qty, 2)}</td><td>${esc(l.unit || 'pièce')}</td>${prices ? `<td class="r">${M(num(l.price))}</td><td class="r t">${M(num(l.qty) * num(l.price))}</td>` : ''}</tr>`);
     }
   }
   const table = rows.length
-    ? `<table class="q-lines"><thead><tr><th>N°</th><th>Désignation</th><th class="r">Qté</th><th>Unité</th><th class="r">Prix unitaire</th><th class="r">Total</th></tr></thead><tbody>${rows.join('')}</tbody></table>`
+    ? `<table class="q-lines"><thead><tr><th>N°</th><th>Désignation</th><th class="r">Qté</th><th>Unité</th>${prices ? '<th class="r">Prix unitaire</th><th class="r">Total</th>' : ''}</tr></thead><tbody>${rows.join('')}</tbody></table>`
     : `<div class="q-empty">Aucune ligne dans ce devis.</div>`;
 
   const hasTva = num(q.tva) > 0;
@@ -1078,30 +1079,30 @@ function quoteBody(p, s, R) {
   return `
   <div class="q-head">
     <div class="q-co">${co.logo ? `<img src="${esc(co.logo)}" alt="">` : ''}<div><b>${esc(co.name || 'Votre entreprise')}</b>${coInfo}</div></div>
-    <div class="q-ti"><h1>DEVIS</h1><div><b>${esc(q.number || 'N° à générer')}</b></div><div>Date : ${esc(dateFR(q.date))}</div>${validUntil ? `<div>Valable jusqu'au ${esc(dateFR(validUntil))}</div>` : ''}</div>
+    <div class="q-ti"><h1>DEVIS</h1>${prices ? '' : '<div>Version sans prix</div>'}<div><b>${esc(q.number || 'N° à générer')}</b></div><div>Date : ${esc(dateFR(q.date))}</div>${validUntil ? `<div>Valable jusqu'au ${esc(dateFR(validUntil))}</div>` : ''}</div>
   </div>
   <div class="q-boxes">
     <div class="q-box"><h4>Client</h4>${clientLines.length ? clientLines.map((x, i) => `<p class="${i === 0 ? 'big' : ''}">${esc(x)}</p>`).join('') : '<p>—</p>'}</div>
     <div class="q-box"><h4>Installation solaire</h4>${sum.length ? `<dl>${sum.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>` : '<p>—</p>'}</div>
   </div>
   ${table}
-  <div class="q-tot">${tot}</div>
+  ${prices ? `<div class="q-tot">${tot}</div>` : ''}
   <div class="q-note">
-    ${q.payTerms ? `<div><h4>Conditions de paiement</h4><p>${esc(q.payTerms)}</p></div>` : ''}
+    ${prices && q.payTerms ? `<div><h4>Conditions de paiement</h4><p>${esc(q.payTerms)}</p></div>` : ''}
     ${q.notes ? `<div><h4>Remarques</h4><p>${esc(q.notes)}</p></div>` : ''}
   </div>
   <div class="q-sign"><div>Établi par ${esc(co.name || '')}<br>Signature et cachet</div><div>Bon pour accord — le client<br>Date et signature</div></div>
   <div class="q-foot">${esc(q.number || '')} · ${esc(co.name || '')}</div>`;
 }
 
-function downloadHTML(p, s, R) {
+function downloadHTML(p, s, R, opts = {}) {
   return `<!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Devis ${esc(p.quote.number || '')} — ${esc(p.client?.name || '')}</title>
+<title>Devis${opts.prices === false ? ' sans prix' : ''} ${esc(p.quote.number || '')} — ${esc(p.client?.name || '')}</title>
 <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>${PAPER_CSS}${PRINT_CSS}</style></head>
 <body><div class="bar"><button onclick="window.print()">Imprimer / Enregistrer en PDF</button></div>
-<div class="paper">${quoteBody(p, s, R)}</div></body></html>`;
+<div class="paper">${quoteBody(p, s, R, opts)}</div></body></html>`;
 }
 
 // ===== store.js =====
@@ -1288,6 +1289,7 @@ let R = null; // dernier résultat de dimensionnement
 let saveState = 'saved';
 let catTab = 'panel';
 let catQuery = '';
+let showPrices = true;
 const cur$ = () => store.settings.currency || '';
 const M = (n) => money(n, cur$());
 
@@ -1627,7 +1629,7 @@ function refreshQuote(path) {
     if (row && l) $('[data-lt]', row).textContent = M(num(l.qty) * num(l.price));
   }
   $('#qtot').innerHTML = totalsBox();
-  $('#paper').innerHTML = quoteBody(cur, store.settings, R);
+  $('#paper').innerHTML = quoteBody(cur, store.settings, R, { prices: showPrices });
 }
 
 function vDevis() {
@@ -1641,7 +1643,7 @@ function vDevis() {
     const its = store.catalog.filter((i) => i.cat === c).sort(CATS[c].sort);
     return its.length ? `<optgroup label="${esc(CATS[c].label)}">${its.map((i) => `<option value="${i.id}">${esc(i.name)} — ${esc(fmt(i.price))} ${esc(cur$())}</option>`).join('')}</optgroup>` : '';
   }).join('');
-  return `${topbar('Devis', projectTitle(cur), `<button class="btn primary" data-act="dlquote">${ICONS.down} Télécharger le devis</button>`)}${stepper()}
+  return `${topbar('Devis', projectTitle(cur), `<button class="btn ghost" data-act="dlquote0">${ICONS.down} Sans les prix</button><button class="btn primary" data-act="dlquote">${ICONS.down} Télécharger le devis</button>`)}${stepper()}
   <div class="grid split" style="grid-template-columns:minmax(0,1fr)">
   <section class="card"><h2>Informations du devis</h2>
     <div class="fields" style="grid-template-columns:repeat(4,minmax(0,1fr))" id="qinfo">
@@ -1669,8 +1671,8 @@ function vDevis() {
   <section class="card"><h2>Conditions</h2><div class="fields">
     <div class="fld"><label for="q_pay">Conditions de paiement</label><textarea id="q_pay" data-path="quote.payTerms">${esc(q.payTerms)}</textarea></div>
     <div class="fld"><label for="q_notes">Remarques et garanties</label><textarea id="q_notes" data-path="quote.notes">${esc(q.notes)}</textarea></div></div></section>
-  <div><div class="sub-h" style="margin-top:6px">Aperçu du devis</div><div class="sheet-wrap"><div class="paper" id="paper">${quoteBody(cur, store.settings, R)}</div></div>
-    <div class="actions end" style="margin-top:8px"><button class="btn primary" data-act="dlquote">${ICONS.down} Télécharger le devis</button></div>
+  <div><div class="actions" style="justify-content:space-between;margin-top:6px"><div class="sub-h" style="margin:0">Aperçu du devis</div><label class="chk"><input type="checkbox" id="showprices" ${showPrices ? 'checked' : ''}> Afficher les prix dans l'aperçu</label></div><div class="sheet-wrap"><div class="paper" id="paper">${quoteBody(cur, store.settings, R, { prices: showPrices })}</div></div>
+    <div class="actions end" style="margin-top:8px"><button class="btn ghost" data-act="dlquote0">${ICONS.down} Télécharger sans les prix</button><button class="btn primary" data-act="dlquote">${ICONS.down} Télécharger le devis</button></div>
     <p class="hint" style="text-align:right">Le fichier téléchargé s'ouvre dans le navigateur : cliquez sur « Imprimer / Enregistrer en PDF ».</p>
     <p class="hint" style="text-align:right">Le téléchargement ne démarre pas ? <button class="btn ghost sm" data-act="copyquote">Copier le code du devis</button></p></div>
   </div>`;
@@ -1897,7 +1899,10 @@ main.addEventListener('input', (e) => {
 
 main.addEventListener('change', async (e) => {
   const t = e.target;
-  if (t.id === 'logofile' && t.files[0]) {
+  if (t.id === 'showprices') {
+    showPrices = t.checked;
+    $('#paper').innerHTML = quoteBody(cur, store.settings, R, { prices: showPrices });
+  } else if (t.id === 'logofile' && t.files[0]) {
     try {
       store.settings.company.logo = await resizeLogo(t.files[0]);
       persist.settings();
@@ -2014,6 +2019,9 @@ main.addEventListener('click', async (e) => {
       cur.quote.lines.splice(i, 1);
       touch(); $('#qlines').innerHTML = lineRows(); refreshQuote();
       break;
+    case 'dlquote0':
+      await download(`Devis-${(cur.quote.number || 'solaire').replace(/[^\w-]+/g, '_')}-sans-prix.html`, downloadHTML(cur, store.settings, R, { prices: false }));
+      break;
     case 'dlquote':
       await download(`Devis-${(cur.quote.number || 'solaire').replace(/[^\w-]+/g, '_')}.html`, downloadHTML(cur, store.settings, R));
       break;
@@ -2046,7 +2054,7 @@ main.addEventListener('click', async (e) => {
       });
       break;
     case 'rmlogo': store.settings.company.logo = ''; persist.settings(); $('#logoarea').innerHTML = logoArea(); break;
-    case 'copyquote': openCopyModal(`Devis-${(cur.quote.number || 'solaire').replace(/[^\w-]+/g, '_')}.html`, downloadHTML(cur, store.settings, R)); break;
+    case 'copyquote': openCopyModal(`Devis-${(cur.quote.number || 'solaire').replace(/[^\w-]+/g, '_')}${showPrices ? '' : '-sans-prix'}.html`, downloadHTML(cur, store.settings, R, { prices: showPrices })); break;
     case 'copyexport': openCopyModal('solardevis-sauvegarde.json', exportAll()); break;
     case 'export': await download('solardevis-sauvegarde.json', exportAll()); break;
   }
